@@ -1,7 +1,7 @@
 import { realpath } from 'node:fs/promises';
-import { listProjects, resolveHistoryProjectPath } from './projects.ts';
+import { knownProjectWorktree, resolveHistoryProjectPath } from './projects.ts';
 import { listSessionsForProject, deleteSession } from './sessions.ts';
-import { inspectLinkedWorktree, removeLinkedWorktree } from './worktrees.ts';
+import { checkoutStamp, inspectLinkedWorktree, removeLinkedWorktree } from './worktrees.ts';
 import { preferences } from './preferences-store.ts';
 import { forgetProject, removeSessionOrder } from './config.ts';
 import { ptyManager } from './pty-manager.ts';
@@ -9,15 +9,10 @@ import { managedSessions } from './managed-session-runtime.ts';
 import { guardCheckout } from './checkout-guard.ts';
 import { SessionDeletionService, withinCheckout } from './session-deletion-service.ts';
 import type { ReviewedSession } from '../shared/session-deletion.ts';
-import type { Session, RegisteredProject } from '../shared/types.ts';
-import { resolveHistoryCheckoutScope } from './session-checkout-scope.ts';
+import type { Session } from '../shared/types.ts';
 import { withFreshHistory } from './history-read-context.ts';
 
-async function reviewSession(
-  session: Session,
-  fallback: string,
-  ownershipScope?: string,
-): Promise<ReviewedSession> {
+async function reviewSession(session: Session, fallback: string): Promise<ReviewedSession> {
   let cwd = session.cwd ?? fallback;
   try {
     cwd = await realpath(cwd);
@@ -31,9 +26,7 @@ async function reviewSession(
     agent: session.agent,
     title: session.title,
     cwd,
-    ...(!session.cwd
-      ? { ownershipUncertain: true, ...(ownershipScope ? { ownershipScope } : {}) }
-      : {}),
+    ...(!session.cwd ? { ownershipUncertain: true } : {}),
   };
 }
 
@@ -57,27 +50,8 @@ export const sessionDeletion = new SessionDeletionService({
       }
       return entries;
     }),
-  inventory: () =>
-    withFreshHistory(async () => {
-      const projects = await listProjects(true);
-      const entries: ReviewedSession[] = [];
-      let registrations: RegisteredProject[] | undefined;
-      for (const project of projects) {
-        const sessions = await listSessionsForProject(project.id, true);
-        let scope: string | undefined;
-        if (sessions.some((session) => !session.cwd)) {
-          registrations ??= (await preferences.read()).projects;
-          scope = await resolveHistoryCheckoutScope(
-            project.historyProjectId ?? project.id,
-            registrations,
-          );
-        }
-        for (const session of sessions) {
-          entries.push(await reviewSession(session, project.realPath, scope));
-        }
-      }
-      return entries;
-    }),
+  knownWorktree: knownProjectWorktree,
+  stamp: checkoutStamp,
   async inspect(path) {
     try {
       return await inspectLinkedWorktree(path);
@@ -110,7 +84,7 @@ export const sessionDeletion = new SessionDeletionService({
   },
   guard: guardCheckout,
   async forget(path) {
-    const projects = (await listProjects()).filter((project) => {
+    const projects = (await preferences.read()).projects.filter((project) => {
       return withinCheckout(path, project.realPath);
     });
     await preferences.forgetCheckout(path);

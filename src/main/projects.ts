@@ -379,6 +379,11 @@ async function discoverProjects(): Promise<Project[]> {
 }
 
 let lastProjectSnapshot: Project[] = [];
+
+/** A display candidate only. Cleanup must independently inspect the selected session's cwd. */
+export function knownProjectWorktree(projectId: string): Project['worktree'] {
+  return lastProjectSnapshot.find((project) => project.id === projectId)?.worktree;
+}
 let inventoryRead: Promise<Project[]> | undefined;
 export async function listProjects(fresh = false): Promise<Project[]> {
   if (fresh || freshHistoryRead()) return withFreshHistory(readProjects);

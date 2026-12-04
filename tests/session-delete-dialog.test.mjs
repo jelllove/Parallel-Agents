@@ -124,169 +124,41 @@ async function fixture() {
 }
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-test('deletion opens with captured rows and a history-only request; cleanup requires acknowledgement', async () => {
+test('checkbox toggles locally without a second request or expanding the deletion scope', async () => {
   const f = await fixture();
-  const tree = f.render();
-  assert.ok(nodes(tree.props.message).some((node) => node.type === 'li'));
-  const text = nodes(tree.props.message)
-    .flatMap((node) =>
-      [node.props?.children].flat(Infinity).filter((value) => typeof value === 'string'),
-    )
-    .join(' ');
-  assert.match(text, /worktree and all ignored files/);
-  assert.match(text, /secrets or configuration/);
-  assert.deepEqual(f.requests[0].args, [[{ projectId: 'claude:wt', sessionId: 'a' }], false]);
-  assert.equal(f.checkbox().props.disabled, true);
-  f.requests[0].resolve({ token: 'history', sessions: [f.session], worktrees: [] });
-  await settle();
-  f.render().props.onArmedChange(true);
-  assert.equal(f.checkbox().props.disabled, false);
-  f.checkbox().props.onChange({ target: { checked: true } });
-  assert.equal(f.render().props.confirmDisabled, true);
-  assert.equal(f.requests.length, 2);
-  assert.equal(f.requests[1].args[1], true);
-  f.requests[1].resolve({
-    token: 'cleanup',
+  assert.ok(nodes(f.render().props.message).some((node) => node.type === 'li'));
+  f.requests[0].resolve({
+    token: 'review',
     sessions: [f.session],
-    worktrees: [{ key: '/wt', path: '/wt', branch: 'feat/test', additional: [] }],
+    worktrees: [{ key: '/wt', path: '/wt', branch: 'feat/test' }],
   });
   await settle();
-  assert.equal(f.render().props.armed, true);
+  assert.equal(f.checkbox().props.disabled, true);
+  f.render().props.onArmedChange(true);
+  f.checkbox().props.onChange({ currentTarget: { checked: true } });
   assert.equal(f.checkbox().props.checked, true);
   assert.equal(f.render().props.confirmDisabled, false);
-  assert.deepEqual(f.cancelled, ['history']);
+  f.checkbox().props.onChange({ currentTarget: { checked: false } });
+  assert.equal(f.checkbox().props.checked, false);
+  f.checkbox().props.onChange({ currentTarget: { checked: true } });
   f.render().props.onArmedChange(false);
   assert.equal(f.checkbox().props.disabled, true);
-  assert.equal(
-    f.checkbox().props.checked,
-    true,
-    'temporarily disarming does not discard cleanup choice',
-  );
+  assert.equal(f.checkbox().props.checked, true);
+  assert.equal(f.requests.length, 1);
   f.render().props.onArmedChange(true);
   f.render().props.onConfirm();
   assert.deepEqual(f.queued[0].selected, ['/wt']);
-  assert.equal(f.accepted(), 1);
+  assert.deepEqual(f.queued[0].preview.sessions, [f.session]);
   f.unmount();
-  assert.deepEqual(f.cancelled, ['history'], 'accepted review belongs to the background operation');
+  assert.deepEqual(f.cancelled, []);
 });
 
-test('additional histories are displayed before a second explicit cleanup selection', async () => {
+test('late review is cancelled after dismissal and nothing is queued', async () => {
   const f = await fixture();
-  f.render();
-  f.requests[0].resolve({ token: 'history', sessions: [f.session], worktrees: [] });
-  await settle();
-  f.render().props.onArmedChange(true);
-  f.checkbox().props.onChange({ target: { checked: true } });
-  f.render();
-  f.requests[1].resolve({
-    token: 'cleanup',
-    sessions: [f.session],
-    worktrees: [
-      {
-        key: '/wt',
-        path: '/wt',
-        branch: 'feat/test',
-        additional: [{ ...f.session, sessionId: 'b', title: 'B' }],
-      },
-    ],
-  });
-  await settle();
-  assert.equal(f.checkbox().props.checked, false);
-  assert.equal(f.render().props.armed, true);
-  assert.ok(
-    nodes(f.render().props.message).some(
-      (node) => node.type === 'li' && String(node.props.children).includes('B'),
-    ),
-  );
-  f.checkbox().props.onChange({ target: { checked: true } });
-  assert.equal(f.checkbox().props.checked, true);
-  assert.equal(f.render().props.armed, true);
-  f.unmount();
-  assert.deepEqual(f.cancelled, ['history', 'cleanup']);
-});
-
-test('blocked cleanup lists ambiguous histories and does not tell an acknowledged user to acknowledge again', async () => {
-  const f = await fixture();
-  f.render();
-  f.requests[0].resolve({ token: 'history', sessions: [f.session], worktrees: [] });
-  await settle();
-  f.render().props.onArmedChange(true);
-  f.checkbox().props.onChange({ target: { checked: true } });
-  f.render();
-  f.requests[1].resolve({
-    token: 'cleanup',
-    sessions: [f.session],
-    worktrees: [
-      {
-        key: '/wt',
-        path: '/wt',
-        branch: 'feat/test',
-        additional: [],
-        blocked: 'Checkout cannot be determined for Old session.',
-        blockers: [
-          {
-            ...f.session,
-            sessionId: 'old',
-            title: 'Old session',
-            cwd: '/base',
-            ownershipUncertain: true,
-          },
-        ],
-      },
-    ],
-  });
-  await settle();
-  const tree = f.render();
-  assert.equal(f.checkbox().props.disabled, true);
-  const text = nodes(tree.props.message)
-    .flatMap((node) =>
-      [node.props?.children].flat(Infinity).filter((value) => typeof value === 'string'),
-    )
-    .join(' ');
-  assert.match(text, /Old session/);
-  assert.match(text, /History-only deletion is still available/);
-  assert.doesNotMatch(text, /Check “I understand” below/);
-  assert.equal(tree.props.armed, true);
-  assert.equal(tree.props.confirmDisabled, false);
-  f.unmount();
-});
-
-test('cleanup scan failure offers a history-only review without discarding acknowledgement', async () => {
-  const f = await fixture();
-  f.render();
-  f.requests[0].resolve({ token: 'history', sessions: [f.session], worktrees: [] });
-  await settle();
-  f.render().props.onArmedChange(true);
-  f.checkbox().props.onChange({ target: { checked: true } });
-  f.render();
-  f.requests[1].reject(new Error('Unrelated history unavailable'));
-  await settle();
-  assert.match(f.render().props.warning, /Unrelated history unavailable/);
-  assert.equal(f.render().props.confirmDisabled, true);
-  nodes(f.render().props.message)
-    .find((node) => node.type === 'button')
-    .props.onClick();
-  f.render();
-  assert.equal(f.requests[2].args[1], false);
-  f.requests[2].resolve({ token: 'retry', sessions: [f.session], worktrees: [] });
-  await settle();
-  assert.equal(f.render().props.armed, true);
-  assert.equal(f.render().props.confirmDisabled, false);
-  f.render().props.onConfirm();
-  assert.deepEqual(f.queued[0].selected, []);
-});
-
-test('late cleanup reviews are cancelled after dismissal', async () => {
-  const f = await fixture();
-  f.render();
-  f.requests[0].resolve({ token: 'history', sessions: [f.session], worktrees: [] });
-  await settle();
-  f.render().props.onArmedChange(true);
-  f.checkbox().props.onChange({ target: { checked: true } });
   f.render();
   f.unmount();
-  f.requests[1].resolve({ token: 'late', sessions: [f.session], worktrees: [] });
+  f.requests[0].resolve({ token: 'late', sessions: [f.session], worktrees: [] });
   await settle();
-  assert.deepEqual(f.cancelled, ['history', 'late']);
+  assert.deepEqual(f.cancelled, ['late']);
   assert.deepEqual(f.queued, []);
 });
