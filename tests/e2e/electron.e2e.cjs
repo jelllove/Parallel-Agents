@@ -1880,32 +1880,20 @@ async function checkWorktreeDeleteDialog() {
   checkbox('I understand').click();
   await waitFor(() => !checkbox('Also remove Git worktree').disabled);
   checkbox('Also remove Git worktree').click();
-  await waitFor(() =>
-    [...modal.querySelectorAll('section li')].some((item) =>
-      item.textContent.includes('cleanup-two'),
-    ),
-  );
-  assert.equal(
-    document.querySelector('.modal-backdrop'),
-    modal,
-    'cleanup must not remount the dialog',
-  );
-  assert.equal(checkbox('I understand').checked, true);
-  assert.equal(
-    checkbox('Also remove Git worktree').checked,
-    false,
-    'additional sessions require explicit review before inclusion',
-  );
-  checkbox('Also remove Git worktree').click();
   await waitFor(() => checkbox('Also remove Git worktree').checked);
   assert.equal(checkbox('I understand').checked, true);
+  assert.equal(
+    modal.querySelectorAll('.session-delete-review li').length,
+    1,
+    'folder cleanup must not expand the history selection',
+  );
   checkbox('I understand').click();
   await waitFor(() => checkbox('Also remove Git worktree').disabled);
   assert.equal(checkbox('Also remove Git worktree').checked, true);
   assert.equal(modal.querySelector('.btn-danger').disabled, true);
   modal.querySelector('.modal-actions .btn-secondary').click();
   await waitFor(() => !document.querySelector('.modal-backdrop'));
-  return 'worktree review is deferred until requested; acknowledgement and cleanup choices remain independent with additional-history consent';
+  return 'worktree selection is immediate, keeps acknowledgement and never expands the history selection';
 }
 
 async function checkBatchSelection(confirm = false) {
@@ -2275,51 +2263,15 @@ app.on('browser-window-created', (_event, win) => {
             message: { content: id },
           }) + '\n',
         );
-      const headerOnly = join(
-        home,
-        '.claude',
-        'projects',
-        'C--smoke-project',
-        'header-only-cleanup.jsonl',
+      const survivor = join(cleanupHistory, 'unselected.jsonl');
+      const survivorBytes = readFileSync(join(cleanupHistory, 'cleanup-two.jsonl'), 'utf8').replace(
+        'cleanup-two',
+        'Retained history',
       );
-      writeFileSync(
-        headerOnly,
-        JSON.stringify({ type: 'system', cwd: project, timestamp: '2026-01-05T00:00:00Z' }) + '\n',
-      );
+      writeFileSync(survivor, survivorBytes);
       checks.push(
         await win.webContents.executeJavaScript(`(${checkWorktreeDeleteDialog.toString()})()`),
       );
-      // A genuinely missing cwd must remain blocked, with the exact source history identified.
-      writeFileSync(
-        headerOnly,
-        JSON.stringify({ type: 'system', timestamp: '2026-01-05T00:00:00Z' }) + '\n',
-      );
-      checks.push(
-        await win.webContents.executeJavaScript(`(async () => {
-        const until = Date.now() + 12000;
-        const wait = async predicate => { while (!predicate()) {
-          if (Date.now() > until) throw new Error('Named cleanup blocker did not settle');
-          await new Promise(resolve => setTimeout(resolve, 25));
-        } };
-        const row = [...document.querySelectorAll('.session-item')].find(item => item.textContent.includes('cleanup-one'));
-        row.querySelector('.session-delete').click();
-        await wait(() => document.querySelector('.modal-backdrop'));
-        const modal = document.querySelector('.modal-backdrop');
-        const input = label => [...modal.querySelectorAll('label')].find(item => item.textContent.includes(label))?.querySelector('input');
-        input('I understand').click();
-        await wait(() => input('Also remove Git worktree') && !input('Also remove Git worktree').disabled);
-        input('Also remove Git worktree').click();
-        await wait(() => modal.querySelector('[aria-label="Histories blocking worktree removal"]'));
-        if (!input('I understand').checked || !input('Also remove Git worktree').disabled || modal.querySelector('.btn-danger').disabled)
-          throw new Error('Ambiguous cleanup must block the folder, not acknowledged history-only deletion');
-        if (!modal.querySelector('[aria-label="Histories blocking worktree removal"]').textContent.includes('header-only-cleanup') || modal.textContent.includes('Check “I understand” below'))
-          throw new Error('Cleanup must identify the blocker without misleading acknowledgement advice');
-        modal.querySelector('.modal-actions .btn-secondary').click();
-        await wait(() => !document.querySelector('.modal-backdrop'));
-        return 'header-only checkout evidence avoids false ambiguity; genuinely missing checkout history is named and cannot authorize folder removal';
-      })()`),
-      );
-      unlinkSync(headerOnly);
       await win.webContents.executeJavaScript(`window.__smokeChecks = ${JSON.stringify(checks)}`);
       const cleanupRequest = async (id, remove) =>
         win.webContents.executeJavaScript(`(async () => {
@@ -2328,17 +2280,22 @@ app.on('browser-window-created', (_event, win) => {
         const preview = await window.api.sessions.previewDeletion([{ projectId: project.id, sessionId: ${JSON.stringify(id)} }], ${remove});
         const result = await window.api.sessions.deleteReviewed(preview.token, ${remove} ? preview.worktrees.map(item => item.key) : []);
         if (result.failures.length) throw new Error(result.failures.join('; '));
-        return { additional: preview.worktrees[0]?.additional.length, result: await window.api.sessions.finishDeletion(preview.token) };
+        return { offered: preview.worktrees.length, result: await window.api.sessions.finishDeletion(preview.token) };
       })()`);
       const retained = await cleanupRequest('cleanup-one', false);
-      assert.equal(
-        retained.additional,
-        undefined,
-        'history-only preview must not inspect shared checkout histories',
-      );
+      assert.equal(retained.offered, 0, 'history-only preview does not offer cleanup');
       assert.equal(retained.result.deleted.length, 1);
       assert.equal(statSync(cleanupPath).isDirectory(), true);
       const removed = await cleanupRequest('cleanup-two', true);
+      assert.deepEqual(
+        removed.result.deleted.map((item) => item.sessionId),
+        ['cleanup-two'],
+      );
+      assert.equal(
+        readFileSync(survivor, 'utf8'),
+        survivorBytes,
+        'unselected history must survive worktree removal byte-for-byte',
+      );
       assert.equal(removed.result.removedWorktrees.length, 1);
       assert.equal(removed.result.retainedWorktrees.length, 0);
       assert.throws(() => statSync(cleanupPath), { code: 'ENOENT' });

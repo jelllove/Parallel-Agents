@@ -222,17 +222,16 @@ test('recent dropdown collapses, navigates with keys, preserves icons/paths and 
   assert.equal(h.listeners.size, 0);
 });
 
-test('worktree deletion review is opt-in, expands only after consent, and cancels without mutation', async () => {
+test('worktree deletion review is opt-in, never expands selected history, and cancels without mutation', async () => {
   let accepted = 0;
   let cancelled = 0;
   const queued = [];
   const cancelledTokens = [];
   const a = { projectId: 'claude:wt', sessionId: 'a', agent: 'claude', title: 'A', cwd: 'C:/wt' };
-  const b = { ...a, sessionId: 'b', title: 'B' };
   const preview = {
     token: 'preview',
     sessions: [a],
-    worktrees: [{ key: 'wt', path: 'C:/wt', branch: 'feat/test', additional: [b] }],
+    worktrees: [{ key: 'wt', path: 'C:/wt', branch: 'feat/test' }],
   };
   const targets = [
     {
@@ -285,27 +284,25 @@ test('worktree deletion review is opt-in, expands only after consent, and cancel
   tree = h.render();
   option = nodes(tree, (n) => n.type === 'input' && n.props.type === 'checkbox')[0];
   const key = tree.key;
-  option.props.onChange({ target: { checked: true } });
+  option.props.onChange({ currentTarget: { checked: true } });
   h.render();
   await tick();
   tree = h.render();
   assert.equal(tree.key, key, 'cleanup never remounts or resets acknowledgement');
   assert.equal(tree.props.armed, true);
   option = nodes(tree, (n) => n.type === 'input' && n.props.type === 'checkbox')[0];
-  assert.equal(option.props.checked, false, 'additional identities are shown before consent');
-  option.props.onChange({ target: { checked: true } });
-  tree = h.render();
+  assert.equal(option.props.checked, true);
   assert.equal(
     nodes(tree, (n) => n.props['aria-label'] === 'Sessions to delete')[0].props.children.length,
-    2,
+    1,
   );
-  nodes(tree, (n) => n.type === 'input')[0].props.onChange({ target: { checked: false } });
+  nodes(tree, (n) => n.type === 'input')[0].props.onChange({ currentTarget: { checked: false } });
   tree = h.render();
   tree.props.onConfirm();
   assert.equal(accepted, 1);
   assert.deepEqual(queued[0][1], []);
   h.unmount();
-  assert.deepEqual(cancelledTokens, ['history']);
+  assert.deepEqual(cancelledTokens, []);
   cancelledTokens.length = 0;
   const cancel = await harness(
     'SessionDeleteDialog',
@@ -331,5 +328,5 @@ test('worktree deletion review is opt-in, expands only after consent, and cancel
   cancel.render().props.onCancel();
   cancel.unmount();
   assert.equal(cancelled, 1);
-  assert.deepEqual(cancelledTokens, ['history']);
+  assert.deepEqual(cancelledTokens, ['preview']);
 });

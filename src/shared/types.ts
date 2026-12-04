@@ -33,6 +33,7 @@ export interface Project {
   createdAt?: number;
   historyProjectId?: string;
   worktree?: {
+    root: string;
     parentPath: string;
     branch: string | null;
   };

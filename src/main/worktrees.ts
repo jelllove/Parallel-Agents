@@ -116,14 +116,26 @@ export async function findProjectRepositoryRoot(basePath: string): Promise<strin
   }
 }
 
-/** Fresh Git inventory for checkout scoping; callers must not infer paths by reversing encoded IDs. */
-export async function listProjectWorktreePaths(root: string): Promise<string[]> {
-  return (
-    await git(root, ['worktree', 'list', '--porcelain', '-z'], 'Cannot inspect checkout scopes')
-  )
-    .split('\0')
-    .filter((field) => field.startsWith('worktree '))
-    .map((field) => field.slice(9));
+// Pin the directory and its .git pointer without starting Git or inspecting other checkouts.
+export async function checkoutStamp(root: string): Promise<string | null> {
+  try {
+    const [directory, pointer] = await Promise.all([
+      lstat(root, { bigint: true }),
+      lstat(join(root, '.git'), { bigint: true }),
+    ]);
+    if (!directory.isDirectory() || !pointer.isFile()) return null;
+    return [
+      directory.dev,
+      directory.ino,
+      directory.birthtimeNs,
+      pointer.dev,
+      pointer.ino,
+      pointer.ctimeNs,
+    ].join(':');
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return null;
+    throw error;
+  }
 }
 
 export interface LinkedWorktree {
@@ -186,7 +198,7 @@ export async function removeLinkedWorktree(expected: LinkedWorktree): Promise<vo
   if ((await lstat(expected.root)).isSymbolicLink())
     throw new Error('Worktree path was replaced by a link.');
   const current = await inspectLinkedWorktree(expected.root);
-  if (!current || current.identity !== expected.identity)
+  if (!current || current.identity !== expected.identity || current.branch !== expected.branch)
     throw new Error('Worktree identity changed; review again.');
   if (current.locked) throw new Error('Worktree is locked.');
   const dirty = await git(
@@ -230,6 +242,7 @@ export async function addProjectWorktreeMetadata(projects: Project[]): Promise<P
     );
     if (!current) throw new Error(`Git did not return worktree metadata for ${path}`);
     return {
+      root: await realpath(root),
       parentPath: normalize(parent),
       branch: current.find((field) => field.startsWith('branch refs/heads/'))?.slice(18) ?? null,
     };

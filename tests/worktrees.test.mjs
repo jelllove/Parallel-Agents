@@ -197,6 +197,7 @@ test('optional worktree discovery isolates invalid repositories and stale paths'
     assert.equal(item.worktree, undefined);
   }
   assert.deepEqual(result.find((item) => item.id === 'checkout').worktree, {
+    root: await realpath(checkout),
     parentPath: parentAlias,
     branch: options.branch,
   });

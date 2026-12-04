@@ -10,12 +10,7 @@ export function queueReviewedSessionDeletion(
   worktreeKeys: string[],
 ) {
   const selected = [...worktreeKeys];
-  const all = [
-    ...preview.sessions,
-    ...preview.worktrees
-      .filter((item) => selected.includes(item.key))
-      .flatMap((item) => item.additional),
-  ];
+  const all = preview.sessions;
   return useBackgroundOperations.getState().enqueue({
     key: `delete-reviewed:${preview.token}`,
     title: `Delete ${all.length} session${all.length === 1 ? '' : 's'}`,
@@ -28,6 +23,11 @@ export function queueReviewedSessionDeletion(
         preview.token,
         selected,
       );
+      const refreshIds = new Set(all.map((item) => item.projectId));
+      const deleted = new Set(result.deleted.map((item) => `${item.agent}:${item.sessionId}`));
+      for (const [id, rows] of Object.entries(useAppStore.getState().sessions)) {
+        if (rows.some((row) => deleted.has(`${row.agent}:${row.id}`))) refreshIds.add(id);
+      }
       useAppStore.getState().applyDeletedSessions(result.deleted);
       // closeTabs sends native kill requests before this finish request on the same IPC channel.
       try {
@@ -40,13 +40,9 @@ export function queueReviewedSessionDeletion(
       // Removed worktree registrations no longer accept history reads. Refresh inventory first,
       // then refresh only surviving projects (including previously loaded shared-history aliases).
       const refreshed = await Promise.allSettled([useAppStore.getState().loadProjects()]);
-      const ids = new Set([
-        ...all.map((item) => item.projectId),
-        ...Object.keys(useAppStore.getState().sessions),
-      ]);
       refreshed.push(
         ...(await Promise.allSettled(
-          [...ids]
+          [...refreshIds]
             .filter((id) => useAppStore.getState().findProject(id))
             .map((id) => useAppStore.getState().loadSessions(id)),
         )),
