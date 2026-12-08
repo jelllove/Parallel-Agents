@@ -16,7 +16,9 @@ function fixture(overrides = {}) {
     locked: false,
   };
   const service = new SessionDeletionService({
-    inventory: async () => sessions,
+    knownWorktree: () => worktree,
+    stamp: async () => 'original',
+    inventory: () => assert.fail('Deletion must not enumerate unrelated sessions'),
     resolve: async (targets) =>
       sessions.filter((item) =>
         targets.some(
@@ -45,6 +47,15 @@ function fixture(overrides = {}) {
   };
 }
 
+test('cleanup never inventories other histories and only deletes explicitly selected sessions', async () => {
+  const f = fixture({ inventory: () => assert.fail('Full inventory on deletion path') });
+  const review = await f.service.preview([f.a], true);
+  const removed = await f.service.deleteReviewed(review.token, [review.worktrees[0].key]);
+  assert.deepEqual(removed.deleted, [f.a]);
+  assert.deepEqual((await f.service.finish(review.token)).removedWorktrees, ['/wt']);
+  assert.ok(!f.calls.some(([op, id]) => op === 'delete' && id === f.b.sessionId));
+});
+
 test('history-only preview and deletion resolve selected identities without global inventory or Git', async () => {
   const resolutions = [];
   const f = fixture({
@@ -69,7 +80,7 @@ test('history-only preview and deletion resolve selected identities without glob
   assert.deepEqual(f.calls, [['delete', 'a']]);
 });
 
-test('cleanup inspection is deduplicated for sessions sharing a cwd', async () => {
+test('multiple selected sessions in one checkout use one candidate and one inspection on confirm', async () => {
   const paths = [];
   const f = fixture({
     inspect: async (path) => {
@@ -77,41 +88,14 @@ test('cleanup inspection is deduplicated for sessions sharing a cwd', async () =
       return null;
     },
   });
-  await f.service.preview([f.a, f.b], true);
-  assert.deepEqual(paths, ['/wt']);
-});
-
-test('removing a worktree requires explicit inclusion of additional reviewed sessions', async () => {
-  const f = fixture();
-  const preview = await f.service.preview([f.a], true);
+  const preview = await f.service.preview([f.a, f.b], true);
+  assert.deepEqual(paths, []);
   assert.equal(preview.worktrees.length, 1);
-  assert.deepEqual(preview.worktrees[0].additional, [f.b]);
-  const result = await f.service.deleteReviewed(preview.token, [preview.worktrees[0].key]);
+  const result = await f.service.deleteReviewed(preview.token, ['/wt']);
+  assert.deepEqual(paths, ['/wt']);
   assert.equal(result.deleted.length, 2);
-  assert.deepEqual(f.calls, [
-    ['delete', 'a'],
-    ['delete', 'b'],
-  ]);
-  await f.service.finish(preview.token);
-  assert.deepEqual(f.calls.slice(-2), [
-    ['remove', '/wt'],
-    ['forget', '/wt'],
-  ]);
-  await assert.rejects(f.service.deleteReviewed(preview.token, []));
-});
-
-test('invalid optional Git metadata keeps history-only deletion available with a visible warning', async () => {
-  const f = fixture({
-    inspect: async () => {
-      throw new Error('Invalid Git metadata');
-    },
-  });
-  const preview = await f.service.preview([f.a], true);
-  assert.deepEqual(preview.worktrees, []);
-  assert.match(preview.cleanupWarning, /Invalid Git metadata/);
-  const result = await f.service.deleteReviewed(preview.token, []);
-  assert.deepEqual(result.deleted, [f.a]);
-  await f.service.finish(preview.token);
+  assert.match((await f.service.finish(preview.token)).retainedWorktrees.join(' '), /identity/);
+  assert.ok(!f.calls.some(([op]) => op === 'remove'));
 });
 
 test('declining cleanup deletes only the original session and keeps the checkout', async () => {
@@ -129,7 +113,7 @@ test('partial history failure and active terminals prevent checkout removal with
       if (target.sessionId === 'b') throw new Error('Denied');
     },
   });
-  const p = await failed.service.preview([failed.a], true);
+  const p = await failed.service.preview([failed.a, failed.b], true);
   const result = await failed.service.deleteReviewed(p.token, [p.worktrees[0].key]);
   assert.deepEqual(result.deleted, [failed.a]);
   assert.match(result.failures.join(' '), /Denied/);
@@ -151,129 +135,48 @@ test('partial history failure and active terminals prevent checkout removal with
   );
 });
 
-test('locked and ambiguous shared histories cannot be approved for cleanup', async () => {
+test('locked, replaced and unverifiable checkouts are retained; history-only deletion still succeeds', async () => {
+  for (const inspect of [
+    async () => ({ root: '/wt', branch: 'feat/test', locked: true }),
+    async () => ({ root: '/other', branch: 'feat/test' }),
+    async () => {
+      throw Error('unavailable');
+    },
+  ]) {
+    const f = fixture({ inspect });
+    const preview = await f.service.preview([f.a], true);
+    await assert.rejects(f.service.deleteReviewed(preview.token, ['/other']), /Invalid/);
+    await f.service.deleteReviewed(preview.token, ['/wt']);
+    const result = await f.service.finish(preview.token);
+    assert.deepEqual(result.deleted, [f.a]);
+    assert.equal(result.retainedWorktrees.length, 1);
+    assert.deepEqual(f.calls, [['delete', 'a']]);
+  }
+});
+
+test('same-path same-branch checkout replaced after review is retained', async () => {
+  let stamp = 'original';
+  const f = fixture({ stamp: async () => stamp });
+  const p = await f.service.preview([f.a], true);
+  stamp = 'replacement';
+  await f.service.deleteReviewed(p.token, ['/wt']);
+  const result = await f.service.finish(p.token);
+  assert.match(result.retainedWorktrees.join(' '), /identity changed/);
+  assert.deepEqual(f.calls, [['delete', 'a']]);
+});
+
+test('uncertain or moved selected history cannot authorize a checkout', async () => {
   const f = fixture();
-  f.setSessions([
-    f.a,
-    f.b,
-    { ...f.a, sessionId: 'unknown', cwd: '/base', ownershipUncertain: true },
-  ]);
-  const preview = await f.service.preview([f.a], true);
-  assert.match(preview.worktrees[0].blocked, /cannot be determined/);
-  await assert.rejects(
-    f.service.deleteReviewed(preview.token, [preview.worktrees[0].key]),
-    /Invalid/,
-  );
+  f.setSessions([{ ...f.a, ownershipUncertain: true }]);
+  const missing = await f.service.preview([f.a], true);
+  assert.deepEqual(missing.worktrees, []);
+  f.service.cancel(missing.token);
+  await assert.rejects(f.service.deleteReviewed(missing.token, []), /expired/);
+  f.setSessions([f.a]);
+  const p = await f.service.preview([f.a], true);
+  f.setSessions([{ ...f.a, cwd: '/another' }]);
+  const result = await f.service.deleteReviewed(p.token, ['/wt']);
+  assert.match(result.failures.join(' '), /identity or checkout changed/);
+  assert.deepEqual((await f.service.finish(p.token)).removedWorktrees, []);
   assert.deepEqual(f.calls, []);
-  f.service.cancel(preview.token);
-  await assert.rejects(f.service.deleteReviewed(preview.token, []), /expired/);
-});
-
-test('ambiguous cleanup identifies blocking histories without confusing them with reviewed additional sessions', async () => {
-  const f = fixture();
-  const blocker = {
-    ...f.a,
-    sessionId: 'old',
-    projectId: 'claude:base',
-    title: 'Old header-only session',
-    cwd: '/base',
-    ownershipUncertain: true,
-  };
-  f.setSessions([f.a, f.b, blocker, { ...blocker, projectId: 'claude:alias' }]);
-  const preview = await f.service.preview([f.a], true);
-  assert.deepEqual(preview.worktrees[0].additional, [f.b]);
-  assert.deepEqual(preview.worktrees[0].blockers, [blocker]);
-  assert.match(preview.worktrees[0].blocked, /cannot be determined|ambiguous/i);
-  assert.match(preview.worktrees[0].blocked, /Old header-only session/);
-  await assert.rejects(f.service.deleteReviewed(preview.token, ['/wt']), /Invalid/);
-  assert.deepEqual(f.calls, []);
-});
-
-test('new ambiguous histories introduced after preview retain the checkout at finish', async () => {
-  const f = fixture();
-  const preview = await f.service.preview([f.a], true);
-  await f.service.deleteReviewed(preview.token, [preview.worktrees[0].key]);
-  f.setSessions([{ ...f.a, sessionId: 'late', cwd: '/base', ownershipUncertain: true }]);
-  const result = await f.service.finish(preview.token);
-  assert.equal(result.removedWorktrees.length, 0);
-  assert.match(result.retainedWorktrees.join(' '), /remaining/);
-  assert.ok(!f.calls.some((call) => call[0] === 'remove'));
-});
-
-test('an uncertain selected history cannot authorize removing a guessed checkout', async () => {
-  const f = fixture();
-  const uncertain = { ...f.a, ownershipUncertain: true, ownershipScope: '/different' };
-  f.setSessions([uncertain]);
-  const preview = await f.service.preview([uncertain], true);
-  assert.deepEqual(preview.worktrees, []);
-  await assert.rejects(f.service.deleteReviewed(preview.token, ['/wt']), /Invalid/);
-  assert.deepEqual(f.calls, []);
-});
-
-test('verified different-checkout scope excludes a missing-cwd history even when its decoded path looks related', async () => {
-  const f = fixture();
-  const other = {
-    ...f.a,
-    sessionId: 'other-empty',
-    projectId: 'claude:other',
-    cwd: '/base/guessed/other',
-    ownershipUncertain: true,
-    ownershipScope: '/other-checkout',
-  };
-  f.setSessions([f.a, f.b, other]);
-  const preview = await f.service.preview([f.a], true);
-  assert.equal(preview.worktrees[0].blocked, undefined);
-  assert.deepEqual(preview.worktrees[0].additional, [f.b]);
-  await f.service.deleteReviewed(preview.token, ['/wt']);
-  const result = await f.service.finish(preview.token);
-  assert.deepEqual(result.removedWorktrees, ['/wt']);
-  assert.ok(!f.calls.some((call) => call[1] === 'other-empty'));
-});
-
-test('verified same-checkout scope never permits deleting a folder with an uncertain history', async () => {
-  const f = fixture();
-  const same = {
-    ...f.a,
-    sessionId: 'same-empty',
-    cwd: '/unreliable-guess',
-    ownershipUncertain: true,
-    ownershipScope: '/wt',
-  };
-  f.setSessions([f.a, f.b, same]);
-  const preview = await f.service.preview([f.a], true);
-  assert.deepEqual(preview.worktrees[0].blockers, [same]);
-  await assert.rejects(f.service.deleteReviewed(preview.token, ['/wt']), /Invalid/);
-  assert.deepEqual(f.calls, []);
-});
-
-test('checkout scope is read again at finish and cannot retain stale exclusion permission', async () => {
-  const f = fixture();
-  const empty = {
-    ...f.a,
-    sessionId: 'changing-scope',
-    cwd: '/base/guess',
-    ownershipUncertain: true,
-    ownershipScope: '/other-checkout',
-  };
-  f.setSessions([f.a, f.b, empty]);
-  const preview = await f.service.preview([f.a], true);
-  assert.equal(preview.worktrees[0].blocked, undefined);
-  await f.service.deleteReviewed(preview.token, ['/wt']);
-  f.setSessions([{ ...empty, ownershipScope: '/wt' }]);
-  const result = await f.service.finish(preview.token);
-  assert.equal(result.removedWorktrees.length, 0);
-  assert.match(result.retainedWorktrees.join(' '), /remaining/);
-  assert.ok(!f.calls.some((call) => call[0] === 'remove'));
-});
-
-test('new histories after preview are never silently deleted or removed with a checkout', async () => {
-  const f = fixture();
-  const preview = await f.service.preview([f.a], true);
-  f.setSessions([f.a, f.b, { ...f.a, sessionId: 'new' }]);
-  const result = await f.service.deleteReviewed(preview.token, [preview.worktrees[0].key]);
-  assert.equal(result.deleted.length, 2);
-  const finished = await f.service.finish(preview.token);
-  assert.equal(finished.removedWorktrees.length, 0);
-  assert.match(finished.retainedWorktrees.join(' '), /remaining|new/i);
-  assert.ok(!f.calls.some((call) => call[0] === 'remove'));
 });

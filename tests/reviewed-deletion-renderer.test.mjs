@@ -21,7 +21,7 @@ test('reviewed deletion closes successful identities before finish and refreshes
   const calls = [];
   let request;
   const state = {
-    sessions: { removed: [], alias: [], unrelated: [] },
+    sessions: { removed: [], alias: [{ agent: 'claude', id: 'one' }], unrelated: [] },
     applyDeletedSessions(items) {
       calls.push(['close', items]);
     },
@@ -84,7 +84,11 @@ test('reviewed deletion closes successful identities before finish and refreshes
   const notice = await request.run();
   assert.deepEqual(
     calls.map((call) => call[0]),
-    ['delete', 'close', 'finish', 'projects', 'sessions', 'sessions'],
+    ['delete', 'close', 'finish', 'projects', 'sessions'],
+  );
+  assert.deepEqual(
+    calls.filter(([op]) => op === 'sessions'),
+    [['sessions', 'alias']],
   );
   assert.equal(notice.warning, false);
   assert.match(notice.message, /Worktree removed/);

@@ -156,7 +156,7 @@ libraries are needed only for explicit `npm run rebuild` / source builds. See
 This tooling refresh leaves the React 18, xterm, and Monaco API contracts unchanged; an installation
 or audit result alone is not native or packaged-runtime verification.
 
-The manifest scopes a `dompurify: ^3.4.16` override to `monaco-editor`. Monaco's pinned transitive
+The manifest scopes a `dompurify: ^3.5.0` override to `monaco-editor`. Monaco's pinned transitive
 dependency could not be made safe by a normal compatible `npm audit fix` alone; the scoped override
 updates that subtree without imposing a global DOMPurify override. Remove it only when upstream
 Monaco allows a safe version and the refreshed lockfile resolves it without the override.
@@ -583,34 +583,18 @@ session deletion uses provider/native identity to close matching open tabs throu
 attached shells, pending commands and hook registrations. Partial failures retain their tabs; unrelated
 provider collisions and unbound tabs remain open. The same deletion review warns about terminal closure.
 
-SessionDeleteDialog shares single/batch review with optional linked-worktree cleanup. Captured rows and
-sidebar worktree hints render immediately. History-only preview resolves selected native identities
-without global project inventory or Git decoration; Claude reads skip non-selected logs even inside the
-same project. Other provider storage layouts may still require provider-local enumeration. Manual project
-history-address resolution avoids all-provider discovery, counts and Git grouping. Display hints never
-authorize removal. Only an acknowledged cleanup request obtains a fresh full shared-history/Git review.
-Acknowledgement is controlled independently of cleanup selection, without remounting the confirmation;
-newly discovered additional histories require another explicit cleanup click after being displayed.
-A bounded, main-owned preview token captures the reviewed scope. Changing review mode cancels the old
-token, late responses after dismissal are cancelled, and accepted tokens belong to the background queue.
-A dependency-injected deletion service freshly resolves only captured deletion targets and reports each
-history outcome before the renderer closes successful tabs. A separate finish phase waits for actual
-native PTY exit, then revalidates histories and Git identity under a canonical-checkout guard. The guard
-excludes concurrent app launches/mutations during removal; normal parallel PTY starts share leases.
-Only non-force `git worktree remove` is used. Branches remain; tracked changes, untracked data, locks,
-ambiguous histories or other app terminals retain the checkout with a warning. The explicitly selected
-whole-folder action includes Git-ignored files (including local secrets/configuration), stated in the
-checkbox and review text. The precheck excludes ignored entries; Git retains its own no-force checks.
-No recursive directory deletion, force retry or automatic cache cleanup is used.
-Preview and finish share the same ambiguous-ownership predicate. Missing-cwd Claude histories may carry
-fresh canonical checkout scope from saved registrations, forward-encoded history matching and Git's
-actual worktree list. Distinct scopes are excluded from unrelated deletions; ancestors/the same checkout,
-colliding encoded keys and missing/broken evidence retain conservative blockers. Scope evidence never
-converts an unknown history into an automatically deletable additional session. Preview returns deduplicated blocker identities separately from
-reviewed additional histories; the UI labels fallback paths and keeps history-only deletion available.
-Claude metadata retains a non-sidechain root cwd before the first user message, using the first user's
-explicit cwd when present. It never substitutes another session's cwd to authorize cleanup. External
-processes are not reliably detectable. History success never implies checkout success or rollback.
+SessionDeleteDialog resolves the selected native identities once for review. The main-owned token
+captures their cwd and candidate checkout roots/branches from existing project inventory. A missing
+cwd or a history belonging to a different project checkout does not authorize removal. Toggling a
+folder changes renderer state only. Confirmation freshly resolves the selected histories and inspects
+only requested Git checkouts; renderer paths cannot expand the token. No phase enumerates histories
+to establish folder ownership, and no unselected history is deleted or closed.
+
+After successful histories' tabs close, finish waits for native PTY exit under a canonical-checkout
+guard and revalidates the captured Git identity, lock and status before non-force removal. Branches
+are retained. Ignored files are included by explicit consent. History success never implies folder
+success. Other histories may lose their resume directory. Sidebar inventory refresh after mutation
+is separate from deletion authorization; only affected loaded history lists need explicit refresh.
 
 Ctrl+W/Cmd+W and tab buttons share TerminalTabs.requestClose and the existing confirmation/preference;
 modal guards prevent closing an underlying terminal, and close never removes native history.

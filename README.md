@@ -117,22 +117,13 @@ Close the current terminal tab with **Ctrl+W** (macOS: **Cmd+W**), using the sam
 its close button. Chrome's Ctrl+T creates a tab; it does not close one. Closing stops that tab's
 terminals but keeps its session history, project and worktree.
 
-Session deletion keeps working folders by default. The dialog immediately shows the selected histories
-and existing sidebar worktree labels; opening it validates only the selected histories, without a full
-project inventory or Git worktree scan. Check **I understand** to enable **Also remove Git worktree and all ignored files**.
-Only requesting that optional cleanup performs a fresh worktree/shared-history review. Neither checkbox
-resets the other; unchecking the acknowledgement disables removal and submission but retains the choice.
-If the review discovers additional sessions, they are listed before a second explicit cleanup selection
-agrees to delete them too. Leaving cleanup unchecked deletes only the original selection.
-Branches are retained. Whole-folder removal permanently deletes Git-ignored files too, including
-`node_modules`, build output, caches and any ignored local secrets/configuration. Uncommitted tracked
-changes, untracked files, locks, remaining histories and other app terminals still block removal.
-If a history has no reliable checkout directory, the review lists its title, provider, session ID and
-fallback path separately. Fresh saved-project and Git checkout evidence can exclude a different checkout
-from the blockers; ambiguous/colliding path evidence cannot authorize cleanup or delete an unknown history.
-Recorded root metadata is retained even for Claude histories without a user message. Successful history
-deletion is reported separately from folder-removal failures. Close external terminals first; they cannot
-be reliably detected.
+Session deletion removes only the histories you selected. Working folders are kept by default.
+After checking **I understand**, you can select **Also remove Git worktree and all ignored files**
+without waiting for a shared-history scan. Other sessions keep their chat histories, but cannot
+resume from the removed folder. This also deletes ignored files (including local secrets and
+configuration). Branches remain. On confirmation, the app verifies the selected checkout; tracked
+changes, untracked files, locks or open app terminals prevent non-force removal. Close external
+terminals first. Failed folder cleanup is reported separately from successful history deletion.
 
 Completed operation notices (including failures and warnings) automatically dismiss after **15 seconds**.
 The timer does not depend on window focus, visibility or pointer/keyboard interaction. **Dismiss**

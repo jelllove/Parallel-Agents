@@ -280,19 +280,10 @@ The fixture checks:
   midnight, check a non-UTC timezone, and preserve explicit branch/destination/start-point requests.
 - Ctrl+W/Cmd+W must use the tab-close confirmation, not delete history or close the app. Empty worktree
   placeholders are hidden without removing inventory. Deletion-dialog tests verify captured rows,
-  history-only preview without Git/global inventory, acknowledgement-gated cleanup, independent checkbox
-  state and late-token cancellation. The native fixture opens a disposable linked-worktree review,
-  checks no modal remount or acknowledgement reset, and cancels without deleting either shared history.
-  Optional cleanup tests use disposable Git repos:
-  explicitly reviewed additional sessions, no-force removal, branches retained, dirty/locked/ambiguous
-  histories and pending/running/closing PTY safety. Ownership regressions cover header-only Claude
-  root cwd, named/deduplicated blockers, nested cross-provider histories, and genuinely missing cwd
-  retaining the safety block. Scope tests use fresh registrations/Git checkout lists, including lossy
-  encoding collisions and missing paths; another checkout's empty history must not block removal, while
-  the same checkout stays protected. Explicit whole-folder tests remove ignored fixture files without
-  force and retain tracked/untracked/locked data. Ignored files may be secrets, not only generated caches:
-  the UI consent must say all ignored files. Use the injected runtime seam, never the native PTY singleton
-  or real provider histories. Never run cleanup fixtures against user checkouts.
+  preview without Git/global inventory, local-only checkbox toggles and late-token cancellation.
+  Disposable Git/PTY fixtures verify preserved unselected histories, verified selected cwd, non-force
+  removal, retained branches, ignored-file consent, partial failures and pending/running/closing PTY
+  safety. Never run cleanup fixtures against user checkouts.
   Await the guard callback's explicit entry signal before testing contention: one setImmediate turn
   does not guarantee asynchronous realpath has completed, particularly on native macOS runners.
 - Notification expiry tests use fake timers to check the exact 15-second boundary for all completed
@@ -408,20 +399,13 @@ in [package-lock.json](package-lock.json). The React 18, xterm, and Monaco API i
 not migrated as part of this refresh. Prefer deliberate compatible/stable updates; do not use
 prereleases or `npm audit fix --force` merely to reduce an audit count.
 
-The manifest intentionally contains this **scoped** override:
-
-```json
-{
-  "overrides": {
-    "monaco-editor": {
-      "dompurify": "^3.4.16"
-    },
-    "app-builder-lib": {
-      "@electron/get": "^5.1.0"
-    }
-  }
-}
-```
+Keep the [manifest overrides](package.json) scoped to their consumers. `app-builder-lib` uses
+`tar` 8 directly. `node-gyp` still pipes downloaded headers into the tar 7 writable interface;
+its private [build adapter](scripts/node-gyp-tar/index.cjs) forwards that stream to the same
+patched tar implementation without buffering the archive or bypassing header checksums.
+Keep both tar versions in sync. Remove the adapter when upstream supports tar 8's input API.
+Verify file and streamed extraction with `node --test tests/build-archive.test.mjs` and retain
+all native distribution gates.
 
 Monaco's vulnerable pinned transitive DOMPurify dependency remained after ordinary compatible
 `npm audit fix` updates. The override selects the patched range only below `monaco-editor`, rather

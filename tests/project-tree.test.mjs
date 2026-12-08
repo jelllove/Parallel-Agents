@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
@@ -38,10 +38,12 @@ test('worktree metadata groups existing and nested worktrees by the main reposit
   const actual = await worktrees.addProjectWorktreeMetadata(projects);
   assert.equal(actual[0].worktree, undefined);
   assert.deepEqual(actual[1].worktree, {
+    root: await realpath(child),
     parentPath: rootAlias,
     branch: 'feature/one',
   });
   assert.deepEqual(actual[2].worktree, {
+    root: await realpath(grandchild),
     parentPath: rootAlias,
     branch: null,
   });
