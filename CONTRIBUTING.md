@@ -399,20 +399,13 @@ in [package-lock.json](package-lock.json). The React 18, xterm, and Monaco API i
 not migrated as part of this refresh. Prefer deliberate compatible/stable updates; do not use
 prereleases or `npm audit fix --force` merely to reduce an audit count.
 
-The manifest intentionally contains this **scoped** override:
-
-```json
-{
-  "overrides": {
-    "monaco-editor": {
-      "dompurify": "^3.4.16"
-    },
-    "app-builder-lib": {
-      "@electron/get": "^5.1.0"
-    }
-  }
-}
-```
+Keep the [manifest overrides](package.json) scoped to their consumers. `app-builder-lib` uses
+`tar` 8 directly. `node-gyp` still pipes downloaded headers into the tar 7 writable interface;
+its private [build adapter](scripts/node-gyp-tar/index.cjs) forwards that stream to the same
+patched tar implementation without buffering the archive or bypassing header checksums.
+Keep both tar versions in sync. Remove the adapter when upstream supports tar 8's input API.
+Verify file and streamed extraction with `node --test tests/build-archive.test.mjs` and retain
+all native distribution gates.
 
 Monaco's vulnerable pinned transitive DOMPurify dependency remained after ordinary compatible
 `npm audit fix` updates. The override selects the patched range only below `monaco-editor`, rather

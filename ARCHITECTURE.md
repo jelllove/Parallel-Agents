@@ -156,7 +156,7 @@ libraries are needed only for explicit `npm run rebuild` / source builds. See
 This tooling refresh leaves the React 18, xterm, and Monaco API contracts unchanged; an installation
 or audit result alone is not native or packaged-runtime verification.
 
-The manifest scopes a `dompurify: ^3.4.16` override to `monaco-editor`. Monaco's pinned transitive
+The manifest scopes a `dompurify: ^3.5.0` override to `monaco-editor`. Monaco's pinned transitive
 dependency could not be made safe by a normal compatible `npm audit fix` alone; the scoped override
 updates that subtree without imposing a global DOMPurify override. Remove it only when upstream
 Monaco allows a safe version and the refreshed lockfile resolves it without the override.
