@@ -642,6 +642,11 @@ async function checkRenderer(projectPath, createPath) {
       '.terminal-tab-panel.active .terminal-agent-pane .xterm',
     );
     const screen = terminalElement.querySelector('.xterm-screen');
+    const viewport = terminalElement.querySelector('.xterm-viewport');
+    const lastColumnFits = () =>
+      viewport.clientWidth > 0 &&
+      screen.getBoundingClientRect().right - viewport.getBoundingClientRect().left <=
+        viewport.clientWidth + 1; // Allow fractional CSS-pixel rounding, not a clipped cell.
     const rowGeometry = () => [...terminalElement.querySelectorAll('.xterm-rows > div')];
     await waitFor(
       () =>
@@ -651,6 +656,7 @@ async function checkRenderer(projectPath, createPath) {
       () =>
         `Terminal link output was not rendered: ${JSON.stringify({ activityPty, output: uiOutput.slice(-500), rows: rowGeometry().map((row) => row.textContent) })}`,
     );
+    check(lastColumnFits(), 'the rightmost chat column fits before the terminal scrollbar');
     const linkRow = rowGeometry().find(
       (row) => row.textContent.trim() === 'https://example.invalid/plain',
     );
@@ -927,6 +933,7 @@ async function checkRenderer(projectPath, createPath) {
       'focus mode persists sidebar visibility',
     );
     await togglePane('Focus coding', () => !filesPane().hidden && !projectPane().hidden);
+    await waitFor(lastColumnFits, 'Restoring sidebars clipped the rightmost chat column');
     const afterLayout = await window.api.config.getLayout();
     check(
       afterLayout.sizes.every((size, index) => Math.abs(size - beforeLayout.sizes[index]) < 0.1),
