@@ -1428,8 +1428,8 @@ button.ctx-menu-item:disabled {
 }
 .terminal-instance {
   position: absolute;
-  inset: 0;
-  padding: 6px;
+  /* FitAddon measures this box; keep the gutter outside its usable dimensions. */
+  inset: 6px;
 }
 .terminal-instance.hidden {
   visibility: hidden;

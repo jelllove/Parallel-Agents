@@ -215,6 +215,8 @@ The fixture checks:
   xterm's custom handler alone does not prevent a second browser paste. Assert exactly one PTY write
   and use Terminal.paste for newline/bracketed-paste behavior. Use generated text and an injected
   clipboard, not the user's real clipboard; late reads after terminal disposal must be ignored.
+- The rightmost terminal column must fit inside the viewport excluding the scrollbar, including
+  after restoring the sidebars. Put terminal gutters outside the box measured by xterm's FitAddon.
 - Terminal link regressions cover both plain URL detection and OSC 8 activation. The native fixture
   injects synthetic output without sending commands to a provider, clicks both real xterm links, and
   records the exact targets with a replaced system opener. It must not open a real browser, Store,
