@@ -4,6 +4,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 
+import { replaceSettingsFile } from '../src/main/replace-settings-file.ts';
 import { createConfigStore } from '../src/main/config-store.ts';
 
 function defaults() {
@@ -48,6 +49,32 @@ function mockIo(t, method, replacement) {
   t.after(restore);
   return restore;
 }
+
+test('Windows settings replacement retries only transient rename errors and preserves the original on exhaustion', async (t) => {
+  const { path } = await setup(t, { theme: 'dark' });
+  const staged = `${path}.fixture.tmp`;
+  await fs.writeFile(staged, '{"theme":"light"}');
+  const rename = fs.rename;
+  let attempts = 0;
+  const restore = mockIo(t, 'rename', async (...args) => {
+    if (++attempts < 3) throw Object.assign(new Error('locked'), { code: 'EPERM' });
+    await rename(...args);
+  });
+  await replaceSettingsFile(staged, path, 'win32');
+  assert.equal(attempts, 3);
+  restore();
+  await fs.writeFile(staged, '{}');
+  attempts = 0;
+  mockIo(t, 'rename', async () => {
+    attempts++;
+    throw Object.assign(new Error('locked'), { code: 'EBUSY' });
+  });
+  await assert.rejects(replaceSettingsFile(staged, path, 'win32'), { code: 'EBUSY' });
+  assert.equal(attempts, 5);
+  assert.equal(JSON.parse(await fs.readFile(path, 'utf8')).theme, 'light');
+  await assert.rejects(replaceSettingsFile(staged, path, 'linux'), { code: 'EBUSY' });
+  assert.equal(attempts, 6);
+});
 
 test('missing config uses fresh defaults without creating a file', async (t) => {
   const { config, path } = await setup(t);

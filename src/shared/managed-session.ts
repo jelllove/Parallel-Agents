@@ -4,6 +4,7 @@ export interface ManagedTab {
   createdAt: number;
   sessionTitle?: string;
   launchId: string;
+  launchError?: string;
 }
 export interface ManagedSessionResult {
   session: Session | null;

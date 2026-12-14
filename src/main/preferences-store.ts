@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, stat, writeFile, unlink } from 'fs/promises';
+import { mkdir, readFile, stat, writeFile, unlink } from 'fs/promises';
+import { replaceSettingsFile } from './replace-settings-file.ts';
 import { dirname, join, posix, win32 } from 'path';
 import { homedir } from 'os';
 import { randomUUID } from 'crypto';
@@ -207,7 +208,7 @@ export class PreferencesStore {
       const temporary = `${this.path}.${randomUUID()}.tmp`;
       try {
         await writeFile(temporary, JSON.stringify(next, null, 2), 'utf-8');
-        await rename(temporary, this.path);
+        await replaceSettingsFile(temporary, this.path);
       } catch (error) {
         await unlink(temporary).catch((cleanup: NodeJS.ErrnoException) => {
           if (cleanup.code !== 'ENOENT') console.error('Preferences cleanup failed:', cleanup);

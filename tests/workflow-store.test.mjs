@@ -331,6 +331,26 @@ test('background creation preserves navigation during registration and launch pr
   assert.equal(store.getState().pendingInitialCommand[tab].command, 'codex');
 });
 
+test('a stale inventory response cannot unmount a newly created session during launch', async () => {
+  const inventory = Promise.withResolvers();
+  const project = { id: 'claude:new', agent: 'claude', realPath: 'C:\\new', exists: true };
+  const store = await createStore({
+    projects: { list: () => inventory.promise, create: async () => project },
+    sessions: { listForProject: async () => [] },
+    config: { setLastAgent: async () => {} },
+  });
+  const refresh = store.getState().loadProjects();
+  await store.getState().createProject({
+    sessionTitle: 'New',
+    mode: 'folder',
+    agent: 'claude',
+    basePath: project.realPath,
+  });
+  inventory.resolve([]);
+  await refresh;
+  assert.ok(store.getState().findProject(project.id), 'the mounted terminal must keep its project');
+});
+
 test('successful creation reveals its collapsed provider and keeps project ordering unchanged', async () => {
   const project = {
     id: 'claude:existing',
@@ -384,6 +404,28 @@ test('creation reports successful registration separately from failed launch pre
   assert.equal(result.projectId, project.id);
   assert.match(result.message, /created.*launch.*History unavailable/i);
   assert.equal(store.getState().projects[0].id, project.id);
+});
+
+test('draft removal checks reviewed launch and native binding, then closes only that tab', async () => {
+  const killed = [];
+  const store = await createStore({ pty: { kill: async (id) => killed.push(id) } });
+  store.setState({
+    openTabs: ['t', 'other'],
+    managedTabs: { t: { launchId: 'one', createdAt: 1 } },
+    tabSessionId: { t: null },
+  });
+  store.getState().failDraftLaunch('t', 'old', 'obsolete');
+  assert.equal(store.getState().managedTabs.t.launchError, undefined);
+  store.getState().failDraftLaunch('t', 'one', 'Denied');
+  assert.equal(store.getState().managedTabs.t.launchError, 'Denied');
+  assert.equal(store.getState().removeDraft('t', 'other'), false);
+  store.setState({ tabSessionId: { t: 'native' } });
+  assert.equal(store.getState().removeDraft('t', 'one'), false);
+  assert.deepEqual(killed, []);
+  store.setState({ tabSessionId: { t: null } });
+  assert.equal(store.getState().removeDraft('t', 'one'), true);
+  assert.deepEqual(killed, ['t::agent']);
+  assert.deepEqual(store.getState().openTabs, ['other']);
 });
 
 test('successful deletion reports a later refresh failure without implying mutation failed', async () => {

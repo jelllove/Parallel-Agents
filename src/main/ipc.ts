@@ -105,7 +105,7 @@ export function registerIpc(win: BrowserWindow, updates: UpdateController) {
   ipcMain.handle('config:getSidebarTree', () => getSidebarTree());
   ipcMain.handle('config:setSidebarTree', (_e, tree: SidebarTreeState) => setSidebarTree(tree));
   ipcMain.handle('projects:create', (_e, options: NewProjectOptions) =>
-    guardCheckout(options.basePath, () => createProject(options)),
+    guardCheckout(options.basePath, () => createProject(options), 'create'),
   );
   ipcMain.handle('sessions:previewDeletion', (_event, targets: DeleteTarget[], cleanup = false) =>
     sessionDeletion.preview(targets, cleanup),
@@ -318,7 +318,7 @@ export function registerIpc(win: BrowserWindow, updates: UpdateController) {
           opts.shellProfile,
           prepareCommand,
         ),
-      false,
+      'launch',
     );
     if (!opened) return;
     if (opts.managedLaunch && agent)
@@ -332,10 +332,9 @@ export function registerIpc(win: BrowserWindow, updates: UpdateController) {
     try {
       await recordRecentFolder(preferences, opts.cwd);
     } catch (error) {
-      throw new Error(
-        `Terminal opened, but saving folder history failed: ${error instanceof Error ? error.message : String(error)}`,
-        { cause: error },
-      );
+      return {
+        warning: `Terminal opened, but saving folder history failed: ${error instanceof Error ? error.message : String(error)}`,
+      };
     }
   });
   const acknowledge = (

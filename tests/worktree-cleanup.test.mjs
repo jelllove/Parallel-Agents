@@ -138,10 +138,14 @@ test('checkout guard blocks overlapping starts and releases after failure', asyn
       sharedEntered.resolve();
       return shared.promise;
     },
-    false,
+    'create',
   );
   await sharedEntered.promise;
-  await guardCheckout(f.wt, async () => {}, false);
+  await guardCheckout(f.wt, async () => {}, 'launch');
+  await assert.rejects(
+    guardCheckout(f.wt, async () => {}, 'create'),
+    /busy/,
+  );
   await assert.rejects(
     guardCheckout(f.wt, async () => {}),
     /busy/,

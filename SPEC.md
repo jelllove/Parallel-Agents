@@ -110,7 +110,7 @@ Parallel Agents 把这些都收到一个窗口里：左边管 project / session 
   same-folder branch-switch mode or automatically initialize Git. Cancel changes nothing.
 - Accepted creation produces an independent tab even in an already registered project, with an immediate
   inline draft row with its entered manual title before native history exists. Draft rows focus their own tab and are excluded
-  from permanent-history deletion. Link only with exact managed launch/native/checkout proof, or explicit
+  from permanent-history deletion. An unlinked draft has a confirmed close/remove action that stops only its tab terminals and retains all histories and checkout data. Distinguish proven startup failures from missing activity or history. Link only with exact managed launch/native/checkout proof, or explicit
   user confirmation; never guess identity from timestamps or a single new history.
 - Allow persistent manual Project and session ordering through drag and Move up/down; session grips
   also support Alt+Up/Down. Session moves stay within their visible parent/worktree group and preserve
@@ -141,7 +141,7 @@ Parallel Agents 把这些都收到一个窗口里：左边管 project / session 
 - Valid folder/worktree creation and acknowledged project/session deletion close their dialogs as
   soon as accepted. Work continues in the background, with non-modal queued/running/result notices.
   Project deletion still requires reviewing the affected histories before acknowledgement.
-- Serialize workspace mutations, reject duplicate pending targets, and report errors in operation notices.
+- Serialize workspace mutations, reject duplicate pending worktree destinations and identical pending named folder sessions, and report errors in operation notices. Different named sessions for the same folder may queue. Sidebar action failures use dismissible notices, not inline error banners.
   Refresh/launch failures after a successful mutation must not imply the mutation was undone; do not
   retry automatically. Navigation while waiting must not be overridden on completion.
 - Creation preserves the existing launch flow and offers **Open project** on completion. Operations

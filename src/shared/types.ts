@@ -249,7 +249,7 @@ export interface Api {
     ): Promise<{ path: string; digest: string; installed: boolean; backupPath?: string }>;
   };
   pty: {
-    spawn(opts: PtySpawnOptions): Promise<void>;
+    spawn(opts: PtySpawnOptions): Promise<void | { warning: string }>;
     write(projectId: string, data: string): Promise<void>;
     resize(projectId: string, cols: number, rows: number): Promise<void>;
     kill(projectId: string): Promise<void>;

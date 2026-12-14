@@ -9,6 +9,7 @@ import { ActionIcon } from './ActionIcon';
 import { SessionList } from './SessionList';
 import { groupProjectTrees, collectProjectSessions } from '../../shared/project-tree';
 import type { ProjectTree, ProjectSession } from '../../shared/project-tree';
+import { useBackgroundOperations } from '../store/background-operations';
 import { queueProjectDeletion } from '../store/workspace-operations';
 import { SessionDeleteDialog } from './SessionDeleteDialog';
 
@@ -116,7 +117,6 @@ export function ProjectList({
   }
 
   const [agentMenu, setAgentMenu] = useState<{ x: number; y: number; agent: AgentId } | null>(null);
-  const [sidebarError, setSidebarError] = useState('');
   const [sidebarBusy, setSidebarBusy] = useState(false);
   const actionBusy = useRef(false);
   const agentIds = orderedAgents({ agentOrder, pinnedAgents });
@@ -126,13 +126,18 @@ export function ProjectList({
     if (actionBusy.current) return;
     actionBusy.current = true;
     setSidebarBusy(true);
-    setSidebarError('');
     try {
       await action();
     } catch (error) {
-      setSidebarError(
-        `Could not update sidebar: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      const detail = error instanceof Error ? error.message : String(error);
+      useBackgroundOperations
+        .getState()
+        .notifyError(
+          'Could not update sidebar',
+          /(?:EPERM|EBUSY).*rename/i.test(detail)
+            ? 'Windows could not replace the sidebar settings file. Refresh the sidebar and try the action again.'
+            : detail,
+        );
     } finally {
       actionBusy.current = false;
       setSidebarBusy(false);
@@ -417,23 +422,6 @@ export function ProjectList({
             onClick={() => void (sidebarTreeLoaded ? saveSidebarTree() : loadSidebarTree())}
           >
             Retry
-          </button>
-        </div>
-      )}
-      {sidebarError && (
-        <div className="inventory-error" role="alert">
-          {sidebarError}
-          <button
-            type="button"
-            disabled={sidebarBusy}
-            onClick={() =>
-              void runSidebarAction(async () => {
-                await loadSidebarTree();
-                await useAppStore.getState().loadProjects();
-              })
-            }
-          >
-            Reload sidebar
           </button>
         </div>
       )}

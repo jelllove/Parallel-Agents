@@ -18,7 +18,11 @@ export function queueProjectCreation(options: NewProjectOptions) {
     if (next.selectedProjectId !== selected || next.activeTabId !== active) navigated = true;
   });
   const id = useBackgroundOperations.getState().enqueue({
-    key: `create:${snapshot.agent}:${pathKey(snapshot.mode === 'worktree' ? (snapshot.targetPath ?? '') : snapshot.basePath)}`,
+    key: JSON.stringify(
+      snapshot.mode === 'worktree'
+        ? ['create-worktree', pathKey(snapshot.targetPath ?? '')]
+        : ['create-session', snapshot.agent, pathKey(snapshot.basePath), snapshot.sessionTitle],
+    ),
     title:
       snapshot.mode === 'worktree'
         ? `Create branch ${snapshot.branch}`

@@ -61,7 +61,7 @@ pin to open the existing **New Project** dialog with that provider and folder pr
 **Current Folder** / **Git Worktree** choices preserve the existing creation behavior;
 there is no separate same-folder branch-switch workflow. Accepted creation opens an independent
 session tab, never reuses a running one.
-Its draft row shows the entered session title immediately, even before the CLI writes history. Project order stays
+Its draft row shows the entered title before the CLI writes history. Distinct named sessions can queue for the same folder. A failed terminal start shows its reason; use **×** on an unlinked draft to close it without deleting histories, branches or folders. Sidebar pin and move failures appear as dismissible notifications. Project order stays
 fixed across session switching, activity, title changes, refresh and restarts. Drag projects to adjust
 their order; drag a session's grip or focus it and press **Alt+Up/Down** to move that session within its
 project group. Right-click the session grip for **Move up/down**. Manual arrangements persist; new

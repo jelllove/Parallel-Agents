@@ -379,6 +379,7 @@ async function discoverProjects(): Promise<Project[]> {
 }
 
 let lastProjectSnapshot: Project[] = [];
+let registrationVersion = 0;
 
 /** A display candidate only. Cleanup must independently inspect the selected session's cwd. */
 export function knownProjectWorktree(projectId: string): Project['worktree'] {
@@ -387,12 +388,16 @@ export function knownProjectWorktree(projectId: string): Project['worktree'] {
 let inventoryRead: Promise<Project[]> | undefined;
 export async function listProjects(fresh = false): Promise<Project[]> {
   if (fresh || freshHistoryRead()) return withFreshHistory(readProjects);
-  inventoryRead ??= withHistoryRead(readProjects).finally(() => {
-    inventoryRead = undefined;
-  });
+  if (!inventoryRead) {
+    const request = withHistoryRead(readProjects).finally(() => {
+      if (inventoryRead === request) inventoryRead = undefined;
+    });
+    inventoryRead = request;
+  }
   return structuredClone(await inventoryRead);
 }
 async function readProjects(): Promise<Project[]> {
+  const version = registrationVersion;
   const [discovered, stored, cfg] = await Promise.all([
     listDiscoveredProjects(),
     preferences.read(),
@@ -452,7 +457,7 @@ async function readProjects(): Promise<Project[]> {
       const order = arranged.projectOrder[a.agent] ?? [];
       return order.indexOf(a.id) - order.indexOf(b.id);
     });
-  lastProjectSnapshot = result;
+  if (version === registrationVersion) lastProjectSnapshot = result;
   return result;
 }
 
@@ -546,6 +551,8 @@ export async function createProject(options: NewProjectOptions): Promise<Project
       { cause: error },
     );
   }
+  ++registrationVersion;
+  inventoryRead = undefined;
   lastProjectSnapshot = [...lastProjectSnapshot.filter((item) => item.id !== id), decorated];
   await reconcileProjectOrder(lastProjectSnapshot);
   return decorated;

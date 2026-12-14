@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { reconcileRecords } from './reconcile-records.ts';
 import { createGitStatusReads } from './git-status-reads.ts';
-import type { OperationResult } from './background-operations.ts';
+import { useBackgroundOperations, type OperationResult } from './background-operations.ts';
 import type { ManagedTab } from '../../shared/managed-session.ts';
 import { DEFAULT_AGENT_ORDER } from '../../shared/types.ts';
 import type {
@@ -128,6 +128,8 @@ interface AppState {
   requestSessionLink: (request: SessionLinkRequest | null) => void;
   linkSession: (tabId: string, sessionId: string) => void;
   setActiveTab: (id: string) => void;
+  failDraftLaunch: (tabId: string, launchId: string, detail: string) => void;
+  removeDraft: (tabId: string, launchId: string) => boolean;
   closeTab: (id: string) => void;
   closeTabs: (ids: string[]) => void;
   openShellForTab: (projectId: string, profile?: SessionShellProfile) => void;
@@ -495,6 +497,26 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   closeTab(id) {
     get().closeTabs([id]);
+  },
+
+  failDraftLaunch(tabId, launchId, detail) {
+    const launch = get().managedTabs[tabId];
+    if (!launch || launch.launchId !== launchId || get().tabSessionId[tabId]) return;
+    set({ managedTabs: { ...get().managedTabs, [tabId]: { ...launch, launchError: detail } } });
+    useBackgroundOperations
+      .getState()
+      .notifyError(`Could not start ${launch.sessionTitle || 'session'}`, detail);
+  },
+
+  removeDraft(tabId, launchId) {
+    if (
+      !get().openTabs.includes(tabId) ||
+      get().managedTabs[tabId]?.launchId !== launchId ||
+      get().tabSessionId[tabId]
+    )
+      return false;
+    get().closeTab(tabId);
+    return true;
   },
 
   requestSessionLink(request) {
@@ -943,6 +965,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const focus =
       shouldFocus ?? (() => get().selectedProjectId === selected && get().activeTabId === active);
     const project = await window.api.projects.create(options);
+    ++projectReadVersion; // An inventory started before registration must not unmount the new terminal.
     set((state) => ({
       projects: state.projects.some((item) => item.id === project.id)
         ? state.projects.map((item) => (item.id === project.id ? project : item))
@@ -973,6 +996,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (error) {
       return {
         projectId: project.id,
+        warning: true,
         message: `Project created, but launch preparation failed: ${error instanceof Error ? error.message : String(error)}`,
       };
     }

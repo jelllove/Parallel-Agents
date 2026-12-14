@@ -313,7 +313,7 @@ an activity-dependent position. Session grip drag and keyboard/context-menu move
 acknowledge or transfer a session to another checkout. Stale reads, failed writes, closed drafts and
 successful deletions retain the same lifecycle/identity guards as the session store.
 Cancelled drags clear highlights; writes are guarded against duplicate clicks and failures remain
-visible with reload recovery. Reordering never changes project/session IDs, tab identity, or PTYs.
+visible as dismissible notifications for pin and move actions. On Windows, config and preferences retry only the final atomic rename on transient sharing errors, with bounded backoff; they never delete the original to force replacement. Reordering never changes project/session IDs, tab identity, or PTYs.
 
 ### Scoped creation, draft sessions and manual titles
 
@@ -499,7 +499,7 @@ its tab; a newly launched tab can be linked to the native session it creates bef
 1. Selecting a project loads its sessions and requests Git status/watch for an existing directory.
 2. The sidebar is one expandable project/session list. Project-name clicks only select/expand history.
    The adjacent **+** opens the original New Project dialog with the provider/folder prefilled; submission creates an independent tab,
-   baseline, draft row and pending command. Concurrent duplicate workspace requests are rejected and
+   baseline, draft row and pending command. Folder submissions deduplicate by provider, folder and title; worktree destinations remain exclusive. Registration invalidates older in-flight inventory responses so the terminal does not unmount mid-launch, and
    later navigation is not overridden. Native session-row clicks retain explicit resume behavior.
 3. The store remembers the selected agent, records the tab/project/session mapping, and holds a
    pending command plus PATH hints.

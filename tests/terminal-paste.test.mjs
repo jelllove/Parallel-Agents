@@ -6,7 +6,7 @@ import test from 'node:test';
 import { terminalShortcut } from '../src/renderer/terminal-shortcuts.ts';
 const require = createRequire(import.meta.url);
 
-async function harness(platform = 'win32') {
+async function harness(platform = 'win32', stateOverrides = {}, spawn = async () => {}) {
   const writes = [];
   const pasted = [];
   const output = [];
@@ -29,6 +29,7 @@ async function harness(platform = 'win32') {
     tabSessionId: {},
     managedTabs: {},
     consumePendingCommand() {},
+    ...stateOverrides,
   };
   let text = 'copied text';
   let read = async () => text;
@@ -140,7 +141,7 @@ async function harness(platform = 'win32') {
           },
         },
         pty: {
-          spawn: async () => {},
+          spawn,
           write: (id, value) => writes.push([id, value]),
           resize: async () => {},
           onData: () => () => {},
@@ -215,6 +216,34 @@ async function harness(platform = 'win32') {
     },
   };
 }
+
+test('startup rejection identifies only its own draft and post-launch bookkeeping errors stay warnings', async () => {
+  const failures = [];
+  const state = {
+    tabProjectId: { fixture: 'project' },
+    managedTabs: { fixture: { launchId: 'one', createdAt: 123 } },
+    failDraftLaunch: (...args) => failures.push(args),
+  };
+  const denied = await harness('win32', state, async () => {
+    throw Error('checkout unavailable');
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(failures, [['fixture', 'one', 'checkout unavailable']]);
+  assert.match(denied.output.join(''), /Failed to start terminal/);
+  const opened = await harness('win32', state, async () => ({
+    warning: 'Terminal opened, but saving folder history failed',
+  }));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(opened.output.join(''), /Terminal opened/);
+  assert.doesNotMatch(opened.output.join(''), /Failed to start/);
+  assert.equal(failures.length, 1);
+  const gate = Promise.withResolvers();
+  const closed = await harness('win32', state, () => gate.promise);
+  closed.unmount();
+  gate.reject(Error('obsolete'));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(failures.length, 1);
+});
 
 test('plain and OSC 8 terminal links send the actual URL to IPC, never a blank popup', async () => {
   const h = await harness();

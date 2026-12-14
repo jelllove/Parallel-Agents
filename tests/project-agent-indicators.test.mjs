@@ -60,6 +60,8 @@ function harness(overrides = {}, openExternal = async () => {}) {
     (id) => {
       if (id === 'react') return react;
       if (id === '../store/app-store') return { useAppStore: (select) => select(state) };
+      if (id === '../store/background-operations')
+        return require('../src/renderer/store/background-operations.ts');
       if (id === '../store/workspace-operations') return { queueProjectDeletion() {} };
       if (id === '../icons/iconResolver') return { folderIconUrl: () => 'folder.svg' };
       if (id === '../../shared/project-delete') return { canDeleteProject };

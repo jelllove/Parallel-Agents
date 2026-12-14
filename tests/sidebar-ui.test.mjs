@@ -152,6 +152,12 @@ async function harness({ config = {}, projects = [] } = {}) {
     (id) => {
       if (id === 'react') return react;
       if (id === '../store/app-store') return { useAppStore };
+      if (id === '../store/background-operations')
+        return {
+          useBackgroundOperations: {
+            getState: () => ({ notifyError: (...args) => calls.push(['notice', ...args]) }),
+          },
+        };
       if (id === '../store/workspace-operations')
         return {
           queueProjectDeletion: (...args) => calls.push(['delete', ...args]),
@@ -376,8 +382,8 @@ test('failed sidebar writes remain visible and do not publish an unsaved pin', a
   });
   byLabel(h.render(), 'Pin claude').props.onClick(event());
   await flush();
-  const alert = nodes(h.render(), (node) => node.props?.role === 'alert')[0];
-  assert.match(String(alert.props.children[0]), /disk full/);
+  assert.equal(nodes(h.render(), (node) => node.props?.role === 'alert').length, 0);
+  assert.deepEqual(h.calls.at(-1), ['notice', 'Could not update sidebar', 'disk full']);
   assert.deepEqual(groups(h.render()), ordering.DEFAULT_AGENT_ORDER);
   assert.ok(byLabel(h.render(), 'Pin claude'));
 });

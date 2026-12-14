@@ -110,6 +110,26 @@ test('Agent headers render saved order and enable dragging only after hydration'
   }
 });
 
+test('unlinked drafts offer removal even without native history and show confirmed startup failure', async () => {
+  const { SessionList } = await bundle({
+    openTabs: ['tab'],
+    tabProjectId: { tab: root.id },
+    tabAgent: { tab: root.agent },
+    managedTabs: {
+      tab: {
+        launchId: 'launch',
+        sessionTitle: 'Example',
+        createdAt: 1,
+        launchError: 'Spawn denied',
+      },
+    },
+  });
+  const html = renderToStaticMarkup(createElement(SessionList, { projects: [root] }));
+  assert.match(html, /aria-label="Remove draft Example"/);
+  assert.match(html, /Spawn denied/);
+  assert.match(html, /Agent error or abnormal exit/);
+});
+
 test('inline sessions use their explicit project group, not the selected project', async () => {
   const { SessionList } = await bundle({
     selectedProjectId: 'unrelated',

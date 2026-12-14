@@ -27,6 +27,7 @@ interface Request {
 interface OperationState {
   operations: Operation[];
   enqueue: (request: Request) => number | null;
+  notifyError: (title: string, message: string) => void;
   dismiss: (id: number) => void;
 }
 
@@ -69,6 +70,15 @@ export function createBackgroundOperations() {
         }
       });
       return id;
+    },
+    notifyError(title, message) {
+      const id = ++nextId;
+      set((state) => ({
+        operations: [
+          ...state.operations,
+          { id, key: `notice:${id}`, title, message, resources: [], status: 'failed' },
+        ],
+      }));
     },
     dismiss(id) {
       set((state) => ({

@@ -116,6 +116,44 @@ test('Current Folder registration and launch lookup never scan unrelated provide
   await assert.rejects(api.resolveLaunchProject(registered.id, 'codex'), /unavailable|identity/i);
 });
 
+test('inventory requested after registration does not reuse an older in-flight project list', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'pa-register-in-flight-'));
+  t.after(() => rm(home, { recursive: true, force: true, maxRetries: 5 }));
+  const repo = join(home, 'workspace');
+  await mkdir(repo);
+  const api = await backend(home);
+  const read = api.preferences.read.bind(api.preferences);
+  const started = Promise.withResolvers(),
+    release = Promise.withResolvers();
+  let first = true;
+  t.mock.method(api.preferences, 'read', async () => {
+    const result = await read();
+    if (first) {
+      first = false;
+      started.resolve();
+      await release.promise;
+    }
+    return result;
+  });
+  const before = api.listProjects();
+  await started.promise;
+  try {
+    const created = await api.createProject({
+      agent: 'claude',
+      mode: 'folder',
+      basePath: repo,
+      sessionTitle: 'New',
+    });
+    const after = api.listProjects();
+    release.resolve();
+    await before;
+    assert.ok((await after).some((p) => p.id === created.id));
+  } finally {
+    release.resolve();
+    await before;
+  }
+});
+
 test('manual draft titles transfer only to explicitly linked native identities and persist without overwriting rename', async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'pa-title-link-'));
   t.after(() => rm(home, { recursive: true, force: true, maxRetries: 5 }));

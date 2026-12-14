@@ -137,8 +137,12 @@ export function TerminalPane({
     fitRef.current = fit;
 
     const { cols, rows } = term;
-    if (terminalKey.endsWith('::agent'))
-      useAppStore.getState().consumePendingCommand(terminalKey.slice(0, -'::agent'.length));
+    const tabId = terminalKey.replace(/::agent$/, '');
+    if (terminalKey.endsWith('::agent')) useAppStore.getState().consumePendingCommand(tabId);
+    const state = useAppStore.getState();
+    const sessionId = state.tabSessionId?.[tabId] ?? null;
+    const managed =
+      terminalKey.endsWith('::agent') && !sessionId ? state.managedTabs[tabId] : undefined;
     const offData = window.api.pty.onData((pid, data, packet) => {
       if (pid === terminalKey)
         term.write(data, () => {
@@ -166,30 +170,26 @@ export function TerminalPane({
         initialCommand,
         extraPath,
         shellProfile,
-        activitySessionId:
-          useAppStore.getState().tabSessionId?.[terminalKey.replace(/::agent$/, '')] ?? null,
-        managedLaunch:
-          terminalKey.endsWith('::agent') &&
-          useAppStore.getState().managedTabs[terminalKey.replace(/::agent$/, '')]
-            ? {
-                projectId: useAppStore.getState().tabProjectId[terminalKey.replace(/::agent$/, '')],
-                createdAt:
-                  useAppStore.getState().managedTabs[terminalKey.replace(/::agent$/, '')].createdAt,
-                launchId:
-                  useAppStore.getState().managedTabs[terminalKey.replace(/::agent$/, '')].launchId,
-                sessionTitle:
-                  useAppStore.getState().managedTabs[terminalKey.replace(/::agent$/, '')]
-                    .sessionTitle,
-              }
-            : undefined,
+        activitySessionId: sessionId,
+        managedLaunch: managed
+          ? {
+              projectId: state.tabProjectId[tabId],
+              launchId: managed.launchId,
+              createdAt: managed.createdAt,
+              sessionTitle: managed.sessionTitle,
+            }
+          : undefined,
       })
-      .then(() => {
+      .then((result) => {
+        if (termRef.current !== term) return;
         spawnedRef.current = true;
+        if (result?.warning) term.write(`\r\n[${result.warning}]\r\n`);
       })
       .catch((error) => {
-        term.write(
-          `\r\n[Failed to start terminal: ${error instanceof Error ? error.message : String(error)}]\r\n`,
-        );
+        if (termRef.current !== term) return;
+        const detail = error instanceof Error ? error.message : String(error);
+        if (managed) useAppStore.getState().failDraftLaunch(tabId, managed.launchId, detail);
+        term.write(`\r\n[Failed to start terminal: ${detail}]\r\n`);
       });
 
     const layout = createTerminalLayout({

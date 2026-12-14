@@ -55,6 +55,28 @@ test('creation captures input, survives dialog unmount and never overrides subse
   assert.equal(useBackgroundOperations.getState().operations[0].projectId, project.id);
 });
 
+test('distinct named sessions in the same folder queue independently while pending duplicates are rejected', async (t) => {
+  const gate = Promise.withResolvers();
+  setup(t, {});
+  const titles = [];
+  useAppStore.setState({
+    createProject: async (options) => {
+      titles.push(options.sessionTitle);
+      await gate.promise;
+    },
+  });
+  const first = { agent: 'claude', mode: 'folder', basePath: 'C:\\repo', sessionTitle: 'First' };
+  try {
+    assert.ok(queueProjectCreation(first));
+    assert.ok(queueProjectCreation({ ...first, sessionTitle: 'Second' }));
+    assert.equal(queueProjectCreation({ ...first, basePath: 'c:/repo/' }), null);
+  } finally {
+    gate.resolve();
+    await tick();
+  }
+  assert.deepEqual(titles, ['First', 'Second']);
+});
+
 test('deletion captures its target and errors remain visible after the source list disappears', async (t) => {
   const pending = Promise.withResolvers();
   const deleted = [];

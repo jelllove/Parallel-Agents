@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/app-store';
 import { resumeCommandFor } from '../icons/agentIcons';
+import { ConfirmDialog } from './ConfirmDialog';
 import { SessionDeleteDialog } from './SessionDeleteDialog';
 import type { Project } from '../../shared/types';
 import { collectProjectSessions } from '../../shared/project-tree';
@@ -187,6 +188,11 @@ export function SessionList({ projects, onProjectContext, selection }: Props) {
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<ProjectSession | null>(null);
+  const [removeDraft, setRemoveDraft] = useState<{
+    tabId: string;
+    launchId: string;
+    title: string;
+  } | null>(null);
   const [rename, setRename] = useState<ProjectSession | null>(null);
 
   useEffect(() => {
@@ -276,7 +282,9 @@ export function SessionList({ projects, onProjectContext, selection }: Props) {
           onFocusCapture: () => windowed.setFocused(rowKey),
         };
         const dropClass = dropTarget?.key === rowKey ? ` session-drop-${dropTarget.placement}` : '';
-        if (row.kind === 'draft')
+        if (row.kind === 'draft') {
+          const draft = managedTabs[row.tabId];
+          const record = activity.find((item) => item.terminalKey === `${row.tabId}::agent`);
           return (
             <div
               key={rowKey}
@@ -291,20 +299,35 @@ export function SessionList({ projects, onProjectContext, selection }: Props) {
               >
                 {activeTabId === row.tabId ? '▶' : undefined}
               </span>
-              <SessionActivityIcon />
+              <SessionActivityIcon state={draft.launchError ? 'failed' : record?.state} />
               <button
                 className="session-open"
                 aria-current={activeTabId === row.tabId ? 'true' : undefined}
                 onClick={() => setActiveTab(row.tabId)}
-                title={`${row.title}\n${row.project.realPath}\nWaiting for native session history`}
+                title={`${row.title}\n${row.project.realPath}\n${draft.launchError || 'Waiting for native session history'}`}
               >
                 <span className="session-text">
                   <span className="list-item-title">{row.title}</span>
-                  <span className="list-item-sub session-meta">{formatTime(row.createdAt)}</span>
+                  <span className="list-item-sub session-meta">
+                    {draft.launchError ? 'Launch failed · ' : ''}
+                    {formatTime(row.createdAt)}
+                  </span>
                 </span>
+              </button>
+              <button
+                type="button"
+                className="session-delete"
+                aria-label={`Remove draft ${row.title}`}
+                title="Close this draft; keep history and working folder"
+                onClick={() =>
+                  setRemoveDraft({ tabId: row.tabId, launchId: draft.launchId, title: row.title })
+                }
+              >
+                ×
               </button>
             </div>
           );
+        }
         const { project, session: s } = row;
         const cmd = resumeCommandFor(s.agent, s.id);
         const enabled = Boolean(cmd && project.exists);
@@ -417,6 +440,20 @@ export function SessionList({ projects, onProjectContext, selection }: Props) {
               </div>
             ),
         )}
+      {removeDraft && (
+        <ConfirmDialog
+          title="Remove session draft?"
+          message={`Close “${removeDraft.title}” and stop any terminals in its tab? Chat history, the worktree and its branch are kept.`}
+          confirmText="Remove draft"
+          destructive
+          onCancel={() => setRemoveDraft(null)}
+          onConfirm={() => {
+            if (!useAppStore.getState().removeDraft(removeDraft.tabId, removeDraft.launchId))
+              setError('This draft changed. Review the current session before removing it.');
+            setRemoveDraft(null);
+          }}
+        />
+      )}
       {rename && (
         <RenameSessionDialog
           projectId={rename.project.id}
