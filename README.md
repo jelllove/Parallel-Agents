@@ -156,10 +156,11 @@ editable `feat/YYYYMMDD_title` branch, show its destination, and offer **Edit di
 The date uses the local calendar when the dialog opens (for example `feat/20261111_refactor-auth`);
 non-Latin-only titles use a stable suffix. Manually edited branch names are never overwritten.
 Local main/master/develop branches are preferred when present; other local/remote refs, tags, HEAD
-and custom commit references are listed without fetching. With local `main` selected, **Fetch latest
-main before creating worktree** is checked by default. It fetches the upstream of `main` (or
-`origin/main`) on submission and uses the fetched commit only in the new worktree; existing branches
-and folders are unchanged. If fetching fails, creation stops. Uncheck to use local `main` offline.
+and custom commit references are listed without fetching. For local and remote branches, **Fetch latest**
+is checked by default. Selecting `origin/integration` fetches `integration` directly from `origin`
+on submission. Local branches use their configured upstream, or the same name on `origin` if unset.
+Only the new worktree uses the fetched commit. Existing branches and folders are unchanged. If the
+fetch fails, creation stops. Uncheck to use the local or cached commit offline.
 Workspace mode remains remembered.
 The form keeps essential field labels and destination details; redundant captions, badges and the
 ready-state footer text are omitted. Loading, validation errors and retry actions remain visible.
@@ -188,7 +189,9 @@ Codex may require reviewing/trusting the added hooks with `/hooks`. Removal dele
 app-owned additions, not another tool's hooks. Malformed or concurrently modified configuration is
 preserved and reported. Installation does not edit authentication or approval/sandbox configuration.
 
-Activity is local and in-memory. The reporter sends only event categories and session identity,
+On Windows, new and resumed Claude Code launches report prompt submission in the background on
+clients supporting async hooks. Git Bash avoids an extra PowerShell startup when available.
+Activity is local and in-memory. The reporter sends only event metadata and session/turn identifiers,
 not prompts, transcripts, tool input/output or credentials. Only app-managed launches receive the
 private reporting token. A managed new session can link automatically only after its exact hook
 launch identity and native history/checkout agree. Otherwise the explicit link flow remains available;
@@ -288,7 +291,7 @@ History is local to the application preferences and shared across agents. Existi
 project paths seed the list when upgrading; older provider-only folders appear after you open
 them again. Successful worktree creation records its eligible base, never the new checkout;
 terminal opens apply the same filter. Browsing then cancelling does not add history.
-Missing/moved folders are omitted from the dropdown without deleting saved data or opening a substitute. A malformed/unwritable preferences file is reported without
+Missing, inaccessible or broken repositories are skipped individually without deleting saved entries. A malformed/unwritable preferences file is reported without
 resetting user data. Removing a registered project does not erase its folder history.
 
 ### Use a release

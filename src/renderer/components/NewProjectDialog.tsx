@@ -38,7 +38,7 @@ export function NewProjectDialog({
   const [editTarget, setEditTarget] = useState(false);
   const [selectedRef, setSelectedRef] = useState<{ path: string; value: string } | null>(null);
   const [customRef, setCustomRef] = useState('HEAD');
-  const [fetchLatestMain, setFetchLatestMain] = useState(true);
+  const [fetchLatestBase, setFetchLatestBase] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [recentFolders, setRecentFolders] = useState<string[]>([]);
@@ -55,7 +55,11 @@ export function NewProjectDialog({
   const ref =
     selectedRef?.path === basePath ? selectedRef.value : (repository.info?.defaultRef ?? 'HEAD');
   const startPoint = ref === '__custom__' ? customRef : ref;
-  const canFetchMain = mode === 'worktree' && ref === 'refs/heads/main' && !repository.loading;
+  const fetchBranch =
+    mode === 'worktree' && !repository.loading
+      ? /^refs\/(?:heads|remotes)\/(.+)$/.exec(ref)?.[1]
+      : undefined;
+  const fetchLabel = `Fetch latest ${fetchBranch} before creating worktree`;
   const formBusy = busy || modePending;
   const worktreeReady = Boolean(repository.info?.isGit && repository.info.hasHead);
   const titleValid = (() => {
@@ -176,7 +180,7 @@ export function NewProjectDialog({
               branch: mode === 'worktree' ? branch : undefined,
               targetPath: mode === 'worktree' ? targetPath : undefined,
               startPoint: mode === 'worktree' ? startPoint : undefined,
-              ...(canFetchMain ? { fetchLatestMain } : {}),
+              ...(fetchBranch ? { fetchLatestBase } : {}),
               sessionTitle: title,
             });
             if (accepted === null)
@@ -339,22 +343,24 @@ export function NewProjectDialog({
                 ))}
                 <option value="__custom__">Other branch, tag or commit…</option>
               </select>
-              {canFetchMain && (
+              {fetchBranch && (
                 <>
                   <label className="new-session-fetch">
                     <input
                       type="checkbox"
-                      aria-label="Fetch latest main before creating worktree"
+                      aria-label={fetchLabel}
                       aria-describedby="new-session-fetch-help"
-                      checked={fetchLatestMain}
+                      checked={fetchLatestBase}
                       disabled={formBusy}
-                      onChange={(event) => setFetchLatestMain(event.target.checked)}
+                      onChange={(event) => setFetchLatestBase(event.target.checked)}
                     />
-                    Fetch latest main before creating worktree
+                    {fetchLabel}
                   </label>
                   <p id="new-session-fetch-help">
-                    Uses the latest commit from main’s upstream (or origin/main). Local branches and
-                    existing worktrees stay unchanged. Uncheck to use local main without fetching.
+                    {ref.startsWith('refs/remotes/')
+                      ? 'Fetches this branch from its remote. Uncheck to use the cached commit.'
+                      : 'Fetches the configured upstream or the same branch on origin. Uncheck to use the local commit.'}{' '}
+                    Existing branches and worktrees stay unchanged.
                   </p>
                 </>
               )}

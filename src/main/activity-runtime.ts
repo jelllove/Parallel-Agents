@@ -1,6 +1,7 @@
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ActivityBridge } from './activity-bridge.ts';
+import { createShellDiscovery } from './shell-profiles.ts';
 import { CodexStatusHooks } from './codex-status-hooks.ts';
 import { hookConfiguration, shellQuote } from './activity-hook-config.ts';
 import type { AgentId } from '../shared/types.ts';
@@ -20,6 +21,7 @@ export class ActivityRuntime {
   private options: RuntimeOptions;
   private startPromise: Promise<void> | null = null;
   private temporary = new Set<string>();
+  private gitBashAvailable?: Promise<boolean>;
   constructor(options: RuntimeOptions) {
     this.options = options;
     this.bridge = new ActivityBridge(options.directory);
@@ -56,11 +58,18 @@ export class ActivityRuntime {
         const dir = await mkdtemp(join(this.options.directory, 'launch-'));
         directory = dir;
         this.temporary.add(dir);
+        if (agent === 'claude' && this.options.platform === 'win32') {
+          this.gitBashAvailable ??= createShellDiscovery()
+            .discoverShells('bash')
+            .then((shells) => shells.some((shell) => shell.id === 'bash'))
+            .catch(() => false);
+        }
         const config = hookConfiguration(
           agent,
           this.options.executable,
           this.options.reporter,
           this.options.platform,
+          agent === 'claude' && (await this.gitBashAvailable),
         );
         if (agent === 'claude') {
           configPath = join(dir, 'settings.json');

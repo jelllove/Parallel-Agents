@@ -127,7 +127,7 @@ export function createShellDiscovery(overrides: Partial<ShellDiscoveryProbes> = 
     return key ? probes.env[key] : undefined;
   };
 
-  async function discoverShells(): Promise<AvailableShell[]> {
+  async function discoverShells(only?: 'bash'): Promise<AvailableShell[]> {
     const pathDirectories = (env('PATH') ?? '')
       .split(paths.delimiter)
       .map((entry) => entry.replace(/^"(.*)"$/, '$1'))
@@ -166,15 +166,17 @@ export function createShellDiscovery(overrides: Partial<ShellDiscoveryProbes> = 
           ].filter((value): value is string => Boolean(value)),
         ),
       ];
-      await add('cmd', 'Command Prompt', [paths.join(system32, 'cmd.exe'), ...onPath('cmd.exe')]);
-      await add('powershell', 'Windows PowerShell', [
-        paths.join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-        ...onPath('powershell.exe'),
-      ]);
-      await add('pwsh', 'PowerShell', [
-        ...onPath('pwsh.exe'),
-        ...programFiles.map((dir) => paths.join(dir, 'PowerShell', '7', 'pwsh.exe')),
-      ]);
+      if (!only) {
+        await add('cmd', 'Command Prompt', [paths.join(system32, 'cmd.exe'), ...onPath('cmd.exe')]);
+        await add('powershell', 'Windows PowerShell', [
+          paths.join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+          ...onPath('powershell.exe'),
+        ]);
+        await add('pwsh', 'PowerShell', [
+          ...onPath('pwsh.exe'),
+          ...programFiles.map((dir) => paths.join(dir, 'PowerShell', '7', 'pwsh.exe')),
+        ]);
+      }
       const git = await firstExecutable(onPath('git.exe'));
       const gitRoot = git ? paths.dirname(paths.dirname(git)) : undefined;
       await add(
@@ -196,6 +198,7 @@ export function createShellDiscovery(overrides: Partial<ShellDiscoveryProbes> = 
         ],
         ['--login', '-i'],
       );
+      if (only === 'bash') return result;
       await add('nu', 'Nushell', onPath('nu.exe'));
       const wsl = await firstExecutable([paths.join(system32, 'wsl.exe'), ...onPath('wsl.exe')]);
       if (wsl) {

@@ -282,36 +282,59 @@ export async function addProjectWorktreeMetadata(projects: Project[]): Promise<P
   });
 }
 
-async function withFetchedMain<T>(
-  basePath: string,
-  run: (commit: string) => Promise<T>,
-): Promise<T> {
-  // Resolve the source, not a potentially stale remote-tracking ref or shared FETCH_HEAD.
-  const readUpstream = (key: string) =>
-    git(basePath, ['config', '--get', key], 'Cannot read main upstream').catch((error: unknown) => {
-      if (error instanceof Error && (error.cause as { code?: number })?.code === 1) return '';
+async function resolveFetchSource(basePath: string, startPoint: string) {
+  await git(basePath, ['check-ref-format', startPoint], 'Invalid base branch');
+  await git(
+    basePath,
+    ['show-ref', '--verify', '--hash', '--', startPoint],
+    'Base branch no longer exists',
+  );
+  if (startPoint.startsWith('refs/remotes/')) {
+    const tracking = startPoint.slice('refs/remotes/'.length);
+    // Remote names and branch names can both contain slashes. Never guess between two remotes.
+    const remotes = (await git(basePath, ['remote'], 'Cannot list configured remotes'))
+      .split(/\r?\n/)
+      .filter((name) => name && tracking.startsWith(`${name}/`));
+    if (remotes.length !== 1)
+      throw new Error(
+        `Cannot fetch latest ${tracking}: missing or ambiguous configured remote. Uncheck Fetch latest to use the cached commit.`,
+      );
+    const remote = remotes[0];
+    return { remote, source: `refs/heads/${tracking.slice(remote.length + 1)}` };
+  }
+  const local = startPoint.slice('refs/heads/'.length);
+  const readUpstream = (field: string) =>
+    git(
+      basePath,
+      ['config', '--get-all', `branch.${local}.${field}`],
+      'Cannot read base branch upstream',
+    ).catch((error: unknown) => {
+      if (error instanceof Error && (error.cause as { code?: number })?.code === 1)
+        return undefined;
       throw error;
     });
-  const [configuredRemote, configuredRef] = await Promise.all([
-    readUpstream('branch.main.remote'),
-    readUpstream('branch.main.merge'),
-  ]);
-  const remote = configuredRemote || 'origin';
-  const source = configuredRef || 'refs/heads/main';
-  if (
-    Boolean(configuredRemote) !== Boolean(configuredRef) ||
-    remote === '.' ||
-    !source.startsWith('refs/heads/')
-  )
+  const [remote, source] = await Promise.all([readUpstream('remote'), readUpstream('merge')]);
+  if (remote === undefined && source === undefined) return { remote: 'origin', source: startPoint };
+  if (!remote || remote === '.' || /[\r\n]/.test(remote) || !source?.startsWith('refs/heads/'))
     throw new Error(
-      'Local main does not track a remote branch. Uncheck Fetch latest main to use the local commit.',
+      `Local ${local} has no unique remote upstream. Uncheck Fetch latest to use the local commit.`,
     );
+  return { remote, source };
+}
+
+async function withFetchedBase<T>(
+  basePath: string,
+  startPoint: string,
+  run: (commit: string) => Promise<T>,
+): Promise<T> {
+  const { remote, source } = await resolveFetchSource(basePath, startPoint);
+  const label = `${remote}/${source.slice('refs/heads/'.length)}`;
   await git(
     basePath,
     ['remote', 'get-url', '--', remote],
-    `Cannot fetch latest ${remote}/${source.slice(11)}: no such configured remote. Uncheck Fetch latest main to use the local commit`,
+    `Cannot fetch latest ${label}: no such configured remote. Uncheck Fetch latest to use the local commit`,
   );
-  await git(basePath, ['check-ref-format', source], 'Invalid main upstream branch');
+  await git(basePath, ['check-ref-format', source], 'Invalid upstream branch');
   const temporaryRef = `refs/parallel-agents/worktree-start/${randomUUID()}`;
   try {
     // An empty refmap ignores configured fetch destinations, including local branches.
@@ -329,13 +352,13 @@ async function withFetchedMain<T>(
         remote,
         `${source}:${temporaryRef}`,
       ],
-      `Cannot fetch latest ${remote}/${source.slice(11)}. Retry or uncheck Fetch latest main to use the local commit`,
+      `Cannot fetch latest ${label}. Retry or uncheck Fetch latest to use the local commit`,
       60_000,
     );
     const commit = await git(
       basePath,
       ['rev-parse', '--verify', '--end-of-options', `${temporaryRef}^{commit}`],
-      'Cannot verify the fetched main commit',
+      'Cannot verify the fetched base commit',
     );
     return await run(commit);
   } finally {
@@ -353,10 +376,10 @@ export async function createProjectWorktree(options: {
   branch: string;
   startPoint: string;
   targetPath: string;
-  fetchLatestMain?: boolean;
+  fetchLatestBase?: boolean;
 }): Promise<string> {
-  if (options.fetchLatestMain && options.startPoint !== 'refs/heads/main')
-    throw new Error('Fetching latest main is only available when local main is the base branch.');
+  if (options.fetchLatestBase && !/^refs\/(heads|remotes)\/.+/.test(options.startPoint))
+    throw new Error('Fetching is only available for a local or remote branch.');
   validateAbsolutePath(options.basePath, 'Base path');
   validateAbsolutePath(options.targetPath, 'Target path');
   const targetPath = resolve(options.targetPath);
@@ -391,11 +414,6 @@ export async function createProjectWorktree(options: {
   }
   await git(basePath, ['check-ref-format', '--branch', branch], 'Invalid branch name');
   const startPoint = options.startPoint || 'HEAD';
-  const commit = await git(
-    basePath,
-    ['rev-parse', '--verify', '--end-of-options', `${startPoint}^{commit}`],
-    `Invalid start point "${startPoint}"; expected a commit`,
-  );
 
   await requireMissingTarget(targetPath);
   requireOutsideWorkingTree(targetPath, workingTree);
@@ -415,7 +433,14 @@ export async function createProjectWorktree(options: {
       'Failed to create Git worktree',
     );
   };
-  if (options.fetchLatestMain) await withFetchedMain(basePath, add);
-  else await add(commit);
+  if (options.fetchLatestBase) await withFetchedBase(basePath, startPoint, add);
+  else {
+    const commit = await git(
+      basePath,
+      ['rev-parse', '--verify', '--end-of-options', `${startPoint}^{commit}`],
+      `Invalid start point "${startPoint}"; expected a commit`,
+    );
+    await add(commit);
+  }
   return normalize(await realpath(actualTargetPath));
 }

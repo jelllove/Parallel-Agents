@@ -168,7 +168,8 @@ Use the Relay double-chevron mark for application and package icons, the title b
   Unrelated rerenders must not reset expiry; manual dismissal/unmount cancels its timer.
 - New Project recent folders use a compact accessible dropdown. Exclude linked worktrees/subfolders
   using Git identity at insertion and legacy read boundaries; retain base/non-Git folders, full paths,
-  keyboard selection and manual Browse without changing worktree creation.
+  keyboard selection and manual Browse. Omit broken entries individually without changing saved data
+  or suppressing preference-file errors.
 - Gemini filenames may differ from session IDs; deletion must match native session metadata.
 
 ### Manual session titles and creation dialog
@@ -190,11 +191,12 @@ Use the Relay double-chevron mark for application and package icons, the title b
 - List actual local/remote refs and tags read-only; prefer existing local main/master/develop, otherwise
   verified HEAD. Keep custom start-point and destination input. Stale repository reads cannot change a
   new folder's choices. Non-Git folders work in place, but worktree mode requires a committed Git repo.
-  Current Folder must not switch branches. When local `main` is the selected worktree base, default
-  to fetching its configured upstream (or `origin/main` when none is configured) on submission.
-  Create only the new worktree from the fetched commit; leave local branches, existing files and
-  worktrees untouched. Opting out uses local `main`; fetch failure stops creation with no stale fallback.
-  Other base refs do not fetch.
+  Current Folder must not switch branches. Default to fetching the selected local or remote base
+  branch on submission. A remote selection uses its named remote; a local selection uses its upstream
+  or the same branch on `origin` if unconfigured. Show the selected name in the checkbox.
+  Use the fetched commit only for the new worktree; never move existing branches or worktrees.
+  Opting out uses the local or cached commit. A failed fetch must not fall back to stale code.
+  HEAD, tags, custom start points and Current Folder never fetch.
 - Current Folder registration and managed PTY validation must not wait for global provider/project/Git
   discovery. Reuse known identity/display metadata, validate the selected folder and persisted launch
   address freshly, and retain stable IDs, ordering, recent-folder policy and checkout guards. Claude's
@@ -245,6 +247,8 @@ Use the Relay double-chevron mark for application and package icons, the title b
   Later documented work events can return a finished turn to running.
 - Observe only: no permission decisions, tool rewrites, prompt/context injection, authentication changes,
   sandbox bypass or hook-trust bypass. Unsupported/disabled/untrusted hooks degrade to unknown.
+- Windows Claude prompt submission should not wait for status reporting on async-capable clients.
+  Late submit reports with a known prompt identity must not undo a waiting or completed state.
 - Claude/Copilot observation is launch-only and preserves existing configuration. Codex setup requires
   an explicit in-app confirmation for additive hooks, an original-byte backup and native CLI trust.
   Malformed/conflicting files stay intact; removal preserves unrelated hook entries.

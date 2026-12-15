@@ -61,7 +61,7 @@ test('fetch latest main creates from the remote commit without changing local br
   const target = await createProjectWorktree({
     ...f,
     startPoint: 'refs/heads/main',
-    fetchLatestMain: true,
+    fetchLatestBase: true,
   });
   assert.equal(await git(target, 'rev-parse', 'HEAD'), latest);
   assert.equal(await git(f.basePath, 'rev-parse', 'refs/heads/main'), oldMain);
@@ -107,34 +107,121 @@ test('checked fetch follows the configured upstream and explicit opt-out uses th
   const local = await createProjectWorktree({
     ...f,
     startPoint: 'refs/heads/main',
-    fetchLatestMain: false,
+    fetchLatestBase: false,
   });
   const fresh = await createProjectWorktree({
     ...f,
     targetPath: join(f.root, 'fresh'),
     branch: 'fresh',
     startPoint: 'refs/heads/main',
-    fetchLatestMain: true,
+    fetchLatestBase: true,
   });
   assert.equal(await git(local, 'rev-parse', 'HEAD'), oldMain);
   assert.equal(await git(fresh, 'rev-parse', 'HEAD'), latest);
+});
+
+test('remote integration fetch uses the server tip, never the stale tracking ref or local main', async (t) => {
+  const f = await fixture(t);
+  const remote = join(f.root, 'server');
+  await git(f.basePath, 'clone', '--no-local', '--', f.basePath, remote);
+  await git(remote, 'checkout', '-b', 'integration');
+  await git(f.basePath, 'remote', 'add', 'origin', remote);
+  await git(f.basePath, 'fetch', 'origin');
+  const startPoint = 'refs/remotes/origin/integration';
+  const cached = await git(f.basePath, 'rev-parse', startPoint);
+  const fetchHead = await readFile(join(f.basePath, '.git', 'FETCH_HEAD'), 'utf8');
+  const latest = await advanceRemote(remote);
+  assert.notEqual(latest, cached);
+  const target = await createProjectWorktree({ ...f, startPoint, fetchLatestBase: true });
+  assert.equal(await git(target, 'rev-parse', 'HEAD'), latest);
+  assert.equal(await git(f.basePath, 'rev-parse', startPoint), cached);
+  assert.equal(await git(f.basePath, 'rev-parse', 'HEAD'), cached);
+  assert.equal(await readFile(join(f.basePath, '.git', 'FETCH_HEAD'), 'utf8'), fetchHead);
+  assert.equal(await git(f.basePath, 'for-each-ref', 'refs/parallel-agents'), '');
+  await git(f.basePath, 'branch', 'integration', cached);
+  const fallback = await createProjectWorktree({
+    ...f,
+    startPoint: 'refs/heads/integration',
+    fetchLatestBase: true,
+    targetPath: join(f.root, 'fallback'),
+    branch: 'fallback',
+  });
+  assert.equal(await git(fallback, 'rev-parse', 'HEAD'), latest);
+  assert.equal(await git(f.basePath, 'rev-parse', 'refs/heads/integration'), cached);
+  const offline = await createProjectWorktree({
+    ...f,
+    startPoint,
+    fetchLatestBase: false,
+    targetPath: join(f.root, 'offline'),
+    branch: 'offline',
+  });
+  assert.equal(await git(offline, 'rev-parse', 'HEAD'), cached);
+});
+
+test('non-main local branch follows a differently named upstream with slashes', async (t) => {
+  const f = await fixture(t);
+  const remote = join(f.root, 'server');
+  await git(f.basePath, 'clone', '--no-local', '--', f.basePath, remote);
+  await git(remote, 'checkout', '-b', 'team/release');
+  await git(f.basePath, 'remote', 'add', 'upstream', remote);
+  await git(f.basePath, 'fetch', 'upstream');
+  await git(f.basePath, 'branch', '--track', 'dev/local', 'upstream/team/release');
+  const latest = await advanceRemote(remote);
+  const startPoint = 'refs/heads/dev/local';
+  const target = await createProjectWorktree({ ...f, startPoint, fetchLatestBase: true });
+  assert.equal(await git(target, 'rev-parse', 'HEAD'), latest);
+  assert.notEqual(await git(f.basePath, 'rev-parse', startPoint), latest);
+});
+
+test('a deleted remote branch cannot silently use its cached commit', async (t) => {
+  const f = await fixture(t);
+  const remote = join(f.root, 'server');
+  await git(f.basePath, 'clone', '--no-local', '--', f.basePath, remote);
+  await git(f.basePath, 'remote', 'add', 'upstream', remote);
+  await git(f.basePath, 'update-ref', 'refs/remotes/upstream/team/missing', 'HEAD');
+  await assertUnchangedAfterFailure(
+    { ...f, startPoint: 'refs/remotes/upstream/team/missing', fetchLatestBase: true },
+    /fetch.*upstream\/team\/missing/i,
+  );
+  await assert.rejects(lstat(f.targetPath), { code: 'ENOENT' });
+});
+
+test('ambiguous remote names and non-branch expressions cannot select a fetch source', async (t) => {
+  const f = await fixture(t);
+  // New Git versions reject overlapping names at `remote add`, but existing configs may have them.
+  for (const remote of ['team', 'team/fork'])
+    await git(f.basePath, 'config', `remote.${remote}.url`, f.basePath);
+  const startPoint = 'refs/remotes/team/fork/topic';
+  await git(f.basePath, 'update-ref', startPoint, 'HEAD');
+  await assertUnchangedAfterFailure(
+    { ...f, startPoint, fetchLatestBase: true },
+    /ambiguous configured remote/i,
+  );
+  await assertUnchangedAfterFailure(
+    { ...f, startPoint: 'refs/heads/main~1', fetchLatestBase: true },
+    /invalid base branch/i,
+  );
+  await assertUnchangedAfterFailure(
+    { ...f, startPoint: 'refs/tags/v1', fetchLatestBase: true },
+    /only.*local or remote branch/i,
+  );
 });
 
 test('failed fetch never falls back to local main or creates a branch or worktree', async (t) => {
   const f = await fixture(t);
   await git(f.basePath, 'remote', 'add', 'origin', join(f.root, 'missing-remote'));
   await assertUnchangedAfterFailure(
-    { ...f, startPoint: 'refs/heads/main', fetchLatestMain: true },
+    { ...f, startPoint: 'refs/heads/main', fetchLatestBase: true },
     /fetch.*origin\/main/i,
   );
   await assert.rejects(lstat(f.targetPath), { code: 'ENOENT' });
   await assertUnchangedAfterFailure(
-    { ...f, startPoint: 'HEAD', fetchLatestMain: true },
-    /only.*local main/i,
+    { ...f, startPoint: 'HEAD', fetchLatestBase: true },
+    /only.*local or remote branch/i,
   );
   await git(f.basePath, 'remote', 'remove', 'origin');
   await assertUnchangedAfterFailure(
-    { ...f, startPoint: 'refs/heads/main', fetchLatestMain: true },
+    { ...f, startPoint: 'refs/heads/main', fetchLatestBase: true },
     /no such configured remote/i,
   );
 });

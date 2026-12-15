@@ -137,6 +137,7 @@
     box-shadow 0.15s;
 }
 .new-session-fetch {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 8px;

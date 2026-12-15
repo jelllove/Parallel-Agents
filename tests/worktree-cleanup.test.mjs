@@ -114,6 +114,27 @@ test('recent folders exclude linked checkouts and subdirectories without changin
   assert.deepEqual(await readRecentFolders(store), [f.base]);
   assert.ok((await store.read()).recentFolders.includes(f.wt));
 });
+test('a broken .git entry is omitted from recents without dropping valid choices or mutating saved paths', async (t) => {
+  const f = await fixture(t);
+  const broken = join(f.root, 'stale');
+  const plain = join(f.root, 'plain');
+  await mkdir(join(broken, '.git', 'objects'), { recursive: true });
+  await mkdir(plain);
+  const store = new PreferencesStore(join(f.root, 'preferences.json'));
+  for (const path of [plain, broken, f.wt, f.base]) await store.addRecentFolder(path);
+  const before = await store.read();
+  assert.deepEqual(await readRecentFolders(store), [f.base, plain]);
+  assert.deepEqual(await store.read(), before);
+  await assert.rejects(
+    readRecentFolders({
+      read: async () => {
+        throw new Error('Invalid preferences');
+      },
+    }),
+    /Invalid preferences/,
+  );
+});
+
 test('checkout guard blocks overlapping starts and releases after failure', async (t) => {
   const f = await fixture(t);
   const wait = Promise.withResolvers();

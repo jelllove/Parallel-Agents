@@ -285,7 +285,42 @@ test('local main defaults to fetching on submission, with a per-dialog opt-out',
     if (!checked) option.props.onChange({ target: { checked: false } });
     name(h);
     submit(h);
-    assert.equal(captured[0].fetchLatestMain, checked);
+    assert.equal(captured[0].fetchLatestBase, checked);
+  }
+});
+
+test('switching to origin/integration or a local branch keeps the checked fetch tied to that base', async () => {
+  for (const [ref, label] of [
+    ['refs/remotes/origin/integration', 'origin/integration'],
+    ['refs/heads/feature/one', 'feature/one'],
+  ]) {
+    const captured = [];
+    const h = await harness({
+      sourceProject: { realPath: 'C:\\repo' },
+      workspace: { getMode: async () => 'worktree' },
+      repository: {
+        info: {
+          exists: true,
+          isGit: true,
+          hasHead: true,
+          defaultRef: 'refs/heads/main',
+          refs: [
+            { value: 'refs/heads/main', label: 'main', kind: 'local' },
+            { value: ref, label, kind: ref.startsWith('refs/remotes/') ? 'remote' : 'local' },
+          ],
+        },
+        loading: false,
+      },
+      queueProjectCreation: (options) => captured.push(options),
+    });
+    byLabel(h.render(), 'Base Branch').props.onChange({ target: { value: ref } });
+    const option = byLabel(h.render(), `Fetch latest ${label} before creating worktree`);
+    assert.equal(option?.props.checked, true);
+    assert.equal(byLabel(h.render(), 'Fetch latest main before creating worktree'), undefined);
+    name(h);
+    submit(h);
+    assert.equal(captured[0].startPoint, ref);
+    assert.equal(captured[0].fetchLatestBase, true);
   }
 });
 

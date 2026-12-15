@@ -14,6 +14,8 @@ export interface ActivitySnapshot {
 }
 interface Registration {
   turnId?: string;
+  seenPrompts?: Set<string>;
+  pendingTurn?: { id: string; state: ActivityState };
   record: SessionActivity;
   count: number;
   window: number;
@@ -130,17 +132,44 @@ export class ActivityBridge {
       payload.data as Record<string, unknown>,
     );
     if (!state) return;
-    if (payload.turnId !== undefined) {
-      if (typeof payload.turnId !== 'string' || !/^[a-zA-Z0-9_.:-]{1,200}$/.test(payload.turnId))
-        return;
-      if (['UserPromptSubmit', 'userPromptSubmitted'].includes(payload.event))
-        registration.turnId = payload.turnId;
-      else if (registration.turnId && registration.turnId !== payload.turnId) return;
+    const validId = (id: unknown): id is string =>
+      typeof id === 'string' && /^[a-zA-Z0-9_.:-]{1,200}$/.test(id);
+    if (payload.turnId !== undefined && !validId(payload.turnId)) return;
+    const submit = ['UserPromptSubmit', 'userPromptSubmitted'].includes(payload.event);
+    const prompt = payload.promptId ?? payload.turnId;
+    if (
+      !submit &&
+      payload.turnId &&
+      registration.turnId &&
+      registration.turnId !== payload.turnId
+    ) {
+      // Never apply a mismatched turn. Hold its latest state until a matching submit proves it.
+      if (
+        record.agent === 'claude' &&
+        validId(prompt) &&
+        !registration.seenPrompts?.has(prompt) &&
+        payload.event !== 'SessionEnd'
+      )
+        registration.pendingTurn = { id: prompt, state };
+      return;
     }
+    let next = state;
+    if (record.agent === 'claude' && validId(prompt)) {
+      // A background submit may finish after a later synchronous event for the same prompt.
+      const seen = (registration.seenPrompts ??= new Set());
+      if (submit) {
+        if (seen.has(prompt)) return;
+        if (registration.pendingTurn?.id === prompt) next = registration.pendingTurn.state;
+        registration.pendingTurn = undefined;
+      }
+      seen.add(prompt);
+      if (seen.size > 32) seen.delete(seen.values().next().value!);
+    }
+    if (submit && payload.turnId !== undefined) registration.turnId = payload.turnId;
     record.sessionId = payload.sessionId;
     if (payload.event === 'SessionEnd' || payload.event === 'sessionEnd')
       this.revoke(payload.token, state);
-    else this.update(record, state);
+    else this.update(record, next);
   }
   private update(record: SessionActivity, state: ActivityState) {
     record.state = state;

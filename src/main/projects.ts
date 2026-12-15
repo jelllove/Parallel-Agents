@@ -467,10 +467,10 @@ export async function createProject(options: NewProjectOptions): Promise<Project
     throw new Error('Invalid project mode.');
   validateSessionName(options.sessionTitle);
   if (
-    (options.fetchLatestMain !== undefined && typeof options.fetchLatestMain !== 'boolean') ||
-    (options.fetchLatestMain && options.mode !== 'worktree')
+    (options.fetchLatestBase !== undefined && typeof options.fetchLatestBase !== 'boolean') ||
+    (options.fetchLatestBase && options.mode !== 'worktree')
   )
-    throw new Error('Fetching latest main is only available for worktree creation.');
+    throw new Error('Fetching a base branch is only available for worktree creation.');
   if (
     typeof options.basePath !== 'string' ||
     !isAbsolute(options.basePath) ||
@@ -485,7 +485,7 @@ export async function createProject(options: NewProjectOptions): Promise<Project
           branch: options.branch ?? '',
           startPoint: options.startPoint || 'HEAD',
           targetPath: options.targetPath ?? '',
-          fetchLatestMain: options.fetchLatestMain,
+          fetchLatestBase: options.fetchLatestBase,
         })
       : normalize(options.basePath);
   // Registration is path-scoped; the sidebar's full provider/Git inventory is not a launch gate.

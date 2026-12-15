@@ -113,7 +113,7 @@ ipcMain.handle = (channel, listener) =>
       const revision = (cwd, ref) =>
         execFileSync('git', ['-C', cwd, 'rev-parse', ref], { encoding: 'utf8' }).trim();
       const upstream = join(home, 'upstream');
-      assert.equal(args[0].fetchLatestMain, true);
+      assert.equal(args[0].fetchLatestBase, true);
       assert.equal(revision(result.realPath, 'HEAD'), revision(upstream, 'main'));
       assert.equal(revision(project, 'main'), revision(upstream, 'main^'));
     }

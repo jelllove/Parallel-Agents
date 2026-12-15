@@ -26,6 +26,46 @@ test('Unix bridge endpoint fits native path limits even with long app profile pa
   assert.ok(Buffer.byteLength(bridge.endpoint) < 104);
 });
 
+test('late background prompt reports cannot overwrite waiting, completion or a newer prompt', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'agent-order-'));
+  const bridge = new ActivityBridge(dir);
+  t.after(async () => {
+    await bridge.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  await bridge.start();
+  const { token } = bridge.register('tab::agent', 'claude', 'session');
+  const report = (event, promptId) =>
+    send(bridge.endpoint, { token, event, sessionId: 'session', promptId, data: {} });
+  const state = () => bridge.snapshot().records[0].state;
+  await report('PermissionRequest', 'one');
+  await report('UserPromptSubmit', 'one');
+  assert.equal(state(), 'waiting');
+  await report('Stop', 'one');
+  await report('UserPromptSubmit', 'one');
+  assert.equal(state(), 'completed');
+  await report('UserPromptSubmit', 'two');
+  assert.equal(state(), 'running');
+  await report('Stop', 'two');
+  await report('UserPromptSubmit', 'one');
+  assert.equal(state(), 'completed');
+  await send(bridge.endpoint, {
+    token,
+    event: 'UserPromptSubmit',
+    sessionId: 'session',
+    promptId: 'three',
+    turnId: 't3',
+    data: {},
+  });
+  const fourth = { token, sessionId: 'session', promptId: 'four', turnId: 't4', data: {} };
+  await send(bridge.endpoint, { ...fourth, event: 'Stop' });
+  await send(bridge.endpoint, { ...fourth, event: 'UserPromptSubmit' });
+  assert.equal(state(), 'completed');
+  await report('SessionEnd', 'four');
+  await report('UserPromptSubmit', 'three');
+  assert.equal(state(), 'unknown');
+});
+
 test('bridge accepts only registered root events, rejects mismatched sessions and revokes old launches', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'agent-activity-'));
   const bridge = new ActivityBridge(dir);

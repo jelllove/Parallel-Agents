@@ -350,8 +350,10 @@ The main workspace repository reader exposes bounded read-only full refs, verifi
 branch with main/master/develop preference, using isolated Git environment and execFile rather than
 shell interpolation. Current Folder never checks out branches; worktree mutation still uses the
 original validation and outside-working-tree target policy. The destination remains manually editable.
-The opt-out-by-unchecking fetch flag applies only to a selected `refs/heads/main`. Main resolves
-its configured upstream, fetches one branch into a unique temporary ref with a 60-second timeout,
+For checked branch selections, main verifies the full ref. Local branches resolve their configured
+upstream or fall back to the same branch on `origin`. Remote-tracking names must identify a unique
+configured remote; the remaining path is the remote branch, including nested names. Main fetches
+one branch into a unique temporary ref with a 60-second timeout,
 ignoring configured fetch destinations, pruning, tags, submodules and `FETCH_HEAD`. The ref is
 removed after creation or failure. Git creates the worktree from the verified commit without
 pulling, merging or moving an existing local branch; fetch errors stop the background operation.
@@ -422,6 +424,13 @@ installation or provider credentials are needed. Tokens are confined to managed 
 and plain shells/custom commands receive no observer context. Closed terminals revoke registration
 and clean their launch-only settings/plugin directories.
 
+Windows Claude launches reuse a cached Git Bash availability check without enumerating WSL.
+With Git Bash, the hook shell invokes the reporter directly; otherwise it retains the PowerShell
+wrapper. Only `UserPromptSubmit` requests background execution, with a 10-second fallback for
+synchronous clients. The reporter still exits after 1.2 seconds once started. Tool and stop hooks
+remain ordered by the CLI. A bounded per-launch set of recent prompt IDs lets the bridge ignore
+late submit reports for already observed prompts without passing those IDs to the renderer.
+
 Claude receives additional hooks-only `--settings`; Copilot receives a local hooks-only `--plugin-dir`.
 A bounded help probe avoids adding flags an installed CLI does not advertise. Codex instead uses an
 explicitly confirmed additive user hooks.json installer with byte backups, path checks, own-write
@@ -461,7 +470,8 @@ The typed `workspace.getRecentFolders` preload/IPC method feeds
 opens a bounded-height icon-labeled listbox inside the modal for both workspace modes; selection fills
 the path but never submits. Keyboard navigation, Escape/outside dismissal and focus restoration are local.
 Async loads are guarded on unmount and errors are visible rather than converted to empty success.
-Missing paths stay in saved data but are omitted from choices. Generated targets update while explicit targets
+Missing or uninspectable entries are skipped individually on dropdown reads only. Stored preferences
+are not edited; preference errors and failures inspecting explicitly selected folders still surface. Generated targets update while explicit targets
 remain untouched. The native fixture verifies real persistence, list rendering, path selection,
 and dialog reopening with generated provider data only.
 
