@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ClaudeIcon } from './ClaudeIcon';
+import { AppIcon } from './AppIcon';
 import { useUpdateStatus } from '../hooks/use-update-status';
 
 interface Props {
@@ -39,7 +39,7 @@ export function AboutDialog({ onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <ClaudeIcon size={20} />
+          <AppIcon size={20} />
           <span id="about-title">About Parallel Agents</span>
           <button className="modal-close" onClick={onClose} aria-label="Close About">
             ×

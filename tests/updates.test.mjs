@@ -425,7 +425,6 @@ test('About dialog shows download progress, install errors and explicit restart 
   new Function('require', 'module', 'exports', 'window', '__APP_BUILD_INFO__', code)(
     (id) => {
       if (id === 'react') return react;
-      if (id === './ClaudeIcon') return { ClaudeIcon: 'icon' };
       return require(id);
     },
     module,
@@ -536,7 +535,6 @@ async function headerHarness(t, options = {}) {
   new Function('require', 'module', 'exports', 'window', code)(
     (id) => {
       if (id === 'react') return react;
-      if (id === './ClaudeIcon') return { ClaudeIcon: 'icon' };
       return require(id);
     },
     module,

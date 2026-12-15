@@ -1,11 +1,25 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { packagingArguments, packageDesktop } from '../scripts/package-desktop.mjs';
+
+test('packaging embeds the app icon in Windows executables, setup and uninstall UI', async () => {
+  const { build } = JSON.parse(await readFile('package.json', 'utf8'));
+  assert.notEqual(build.win.signAndEditExecutable, false, 'resource editing must be enabled');
+  assert.equal(build.win.icon, 'resources/app-icon.ico');
+  for (const key of ['installerIcon', 'uninstallerIcon', 'installerHeaderIcon']) {
+    assert.equal(build.nsis[key], build.win.icon);
+  }
+  for (const target of [build.mac, build.linux])
+    assert.equal(target.icon, 'resources/app-icon.png');
+  const ico = await readFile(build.win.icon);
+  const sizes = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico[6 + i * 16] || 256);
+  assert.deepEqual(sizes, [16, 24, 32, 48, 64, 128, 256]);
+});
 
 const configuration = {
   win: {

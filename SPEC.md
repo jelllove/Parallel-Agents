@@ -29,6 +29,8 @@ Parallel Agents 把这些都收到一个窗口里：左边管 project / session 
 
 ## 3. Core Concepts
 
+Use the Relay double-chevron mark for application and package icons, the title bar, About, taskbar/Dock, tray and README. Keep provider-specific icons distinct.
+
 ### Project
 
 一个真实磁盘目录，对外 ID 是 `<agent>:<dirName>` 命名空间格式：

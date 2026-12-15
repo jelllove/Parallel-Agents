@@ -1,14 +1,14 @@
-import claudeIconUrl from '../assets/claude-32.png';
+import appIconUrl from '../../../resources/icon-96.png';
 
 interface Props {
   className?: string;
   size?: number;
 }
 
-export function ClaudeIcon({ className, size = 16 }: Props) {
+export function AppIcon({ className, size = 16 }: Props) {
   return (
     <img
-      src={claudeIconUrl}
+      src={appIconUrl}
       className={className}
       width={size}
       height={size}

@@ -1,38 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1f1f1f"/>
-      <stop offset="100%" stop-color="#0e0e0e"/>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#192f50"/>
+      <stop offset="0.5" stop-color="#0b1930"/>
+      <stop offset="1" stop-color="#060e20"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#94add8"/>
+    </linearGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a2ffef"/>
+      <stop offset="0.5" stop-color="#28f2d0"/>
+      <stop offset="1" stop-color="#06c3d4"/>
+    </linearGradient>
+    <linearGradient id="bottom" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#079fc1"/>
+      <stop offset="0.5" stop-color="#2384ff"/>
+      <stop offset="1" stop-color="#5956f7"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="0.5" stop-color="#b3f6ff"/>
+      <stop offset="1" stop-color="#63dffc"/>
     </linearGradient>
   </defs>
-
-  <rect x="64" y="64" width="896" height="896" rx="180" ry="180" fill="url(#bg)"/>
-  <rect x="64" y="64" width="896" height="896" rx="180" ry="180" fill="none" stroke="#3a3a3a" stroke-width="4"/>
-
-  <line x1="512" y1="170" x2="512" y2="854" stroke="#2a2a2a" stroke-width="6"/>
-  <line x1="170" y1="512" x2="854" y2="512" stroke="#2a2a2a" stroke-width="6"/>
-
-  <g transform="translate(341, 341)">
-    <circle cx="0" cy="0" r="135" fill="#D97757" opacity="0.18"/>
-    <text x="0" y="48" font-family="Cascadia Code, Consolas, monospace" font-size="170" font-weight="700"
-          text-anchor="middle" fill="#D97757">C</text>
-  </g>
-
-  <g transform="translate(683, 341)">
-    <circle cx="0" cy="0" r="135" fill="#10A37F" opacity="0.18"/>
-    <text x="0" y="48" font-family="Cascadia Code, Consolas, monospace" font-size="170" font-weight="700"
-          text-anchor="middle" fill="#10A37F">X</text>
-  </g>
-
-  <g transform="translate(341, 683)">
-    <circle cx="0" cy="0" r="135" fill="#4285F4" opacity="0.18"/>
-    <text x="0" y="48" font-family="Cascadia Code, Consolas, monospace" font-size="170" font-weight="700"
-          text-anchor="middle" fill="#4285F4">G</text>
-  </g>
-
-  <g transform="translate(683, 683)">
-    <circle cx="0" cy="0" r="135" fill="#ffffff" opacity="0.12"/>
-    <text x="0" y="42" font-family="Cascadia Code, Consolas, monospace" font-size="130" font-weight="700"
-          text-anchor="middle" fill="#ffffff">&gt;_</text>
-  </g>
+  <rect x="9" y="10" width="238" height="238" rx="57" fill="#090c20" opacity=".14"/>
+  <rect x="9" y="8" width="238" height="238" rx="57" fill="url(#base)"/>
+  <rect x="10" y="9" width="236" height="236" rx="56" fill="none" stroke="url(#edge)" stroke-opacity=".18" stroke-width="2"/>
+  <path d="M 43 64 Q 37 56 47 56 H 77 Q 84 56 89 62 L 136 119 Q 143 127 136 135 L 89 192 Q 84 198 77 198 H 47 Q 37 198 43 190 L 93 127 Z" transform="translate(74 0)" fill="url(#ice)"/>
+  <path d="M 43 64 Q 37 56 47 56 H 77 Q 84 56 89 62 L 136 119 Q 143 127 136 135 L 89 192 Q 84 198 77 198 H 47 Q 37 198 43 190 L 93 127 Z" fill="url(#bottom)"/>
+  <path d="M43 64 Q37 56 47 56 H77 Q84 56 89 62 L136 119 Q143 127 136 135 L114 162 Q120 154 113 145 Z" fill="url(#top)"/>
 </svg>

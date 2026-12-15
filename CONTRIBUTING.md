@@ -352,6 +352,10 @@ For editor changes, preserve [the lazy local Monaco loader](ARCHITECTURE.md#offl
 and use this fixture to catch accidental CDN fallback. Do not unblock HTTP(S) or switch to a real
 provider account to make the offline regression pass.
 
+### Application icons
+
+Edit [the Relay artwork](resources/app-icon.svg), then run `npm run build:icons` and commit the generated PNGs and multi-size ICO together. Windows packaging must keep executable resource editing enabled even for unsigned builds: `signExecutable: false` skips signing only.
+
 ### Optional local packaging
 
 The exact gate order for both package commands is **build → native smoke → electron-builder

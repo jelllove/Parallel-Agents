@@ -1,4 +1,4 @@
-import { ClaudeIcon } from './ClaudeIcon';
+import { AppIcon } from './AppIcon';
 import { useUpdateStatus } from '../hooks/use-update-status';
 
 export function AppHeader({ fullscreen }: { fullscreen: boolean }) {
@@ -25,7 +25,7 @@ export function AppHeader({ fullscreen }: { fullscreen: boolean }) {
 
   return (
     <header className={`app-header${nativeTitleBar ? ' app-titlebar' : ''}`}>
-      <ClaudeIcon size={16} />
+      <AppIcon size={16} />
       <span className="app-header-title">Parallel Agents</span>
       {(hasUpdate || error) && (
         <div className="app-update">

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="resources/app-icon.png" alt="Parallel Agents" width="120" />
+  <img src="resources/app-icon.svg" alt="Parallel Agents — Relay" width="120" height="120" />
   <h1>Parallel Agents</h1>
   <p><strong>CLI coding agents in one desktop window.</strong></p>
   <p>
