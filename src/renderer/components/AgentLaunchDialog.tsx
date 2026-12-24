@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AgentId } from '../../shared/types';
+import { startCommandFor } from '../../shared/agent-commands';
 import {
   AGENT_LAUNCH,
   configureAgentCommand,
@@ -64,7 +65,7 @@ export function AgentLaunchDialog({
   let validationError = '';
   if (!loading && !loadError) {
     try {
-      preview = configureAgentCommand(agent, agent, { approvalMode, model });
+      preview = configureAgentCommand(agent, startCommandFor(agent), { approvalMode, model });
     } catch (error) {
       validationError = error instanceof Error ? error.message : String(error);
     }

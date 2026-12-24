@@ -36,7 +36,7 @@ try {
   await mkdir(agentBin);
   await mkdir(provider, { recursive: true });
   await mkdir(reports, { recursive: true });
-  for (const agent of ['claude', 'copilot', 'codex', 'gemini', 'aider']) {
+  for (const agent of ['claude', 'copilot', 'codex', 'gemini', 'aider', 'agy']) {
     const shim = providerShim(agent, process.platform);
     await writeFile(join(agentBin, shim.name), shim.content, { mode: shim.mode });
   }

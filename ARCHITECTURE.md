@@ -199,7 +199,7 @@ depend on this authoring skill or aggregate verifier.
 | [src/main/sessions.ts](src/main/sessions.ts)                             | List/delete provider sessions and map metadata into the shared session model                                              |
 | [src/main/session-metadata.ts](src/main/session-metadata.ts)             | Read and validate Claude, Copilot, and Gemini JSONL metadata without Electron                                             |
 | [src/main/codex-storage.ts](src/main/codex-storage.ts)                   | Scan Codex rollout files and session index metadata                                                                       |
-| [src/main/agent-providers.ts](src/main/agent-providers.ts)               | Agent catalogue, installation guidance, binary discovery via `where`/`which` and Windows Copilot fallback paths           |
+| [src/main/agent-providers.ts](src/main/agent-providers.ts)               | Agent catalogue, installation guidance, binary discovery via `where`/`which` and fallback install paths                   |
 | [src/main/login-path.ts](src/main/login-path.ts)                         | Bounded POSIX login-shell PATH import; diagnostic fallback preserves inherited environment                                |
 | [src/main/application-menu.ts](src/main/application-menu.ts)             | Platform application menus and close-to-hide versus close-to-quit policy                                                  |
 | [src/renderer/terminal-shortcuts.ts](src/renderer/terminal-shortcuts.ts) | Pure platform-aware terminal key mapping                                                                                  |
@@ -552,7 +552,8 @@ The upstream top-level `AppConfig.agentOrder` and `pinnedAgents` are the single 
 of Agent arrangement. Legacy `sidebarTree.agentOrder` migrates when no top-level order exists;
 the top-level order wins if both exist, and subsequent writes omit the legacy nested order.
 `getSidebarTree` projects that same order for compatibility, while `getAgentLayout` exposes it
-with pins. Supplied orders must contain every supported Agent exactly once. Header drag/drop,
+with pins. Saved five-agent orders gain Antigravity at the end without changing existing pins.
+New orders must contain every supported Agent exactly once. Header drag/drop,
 context-menu moves, and Alt+Up/Down share this order without changing disclosure or pin state;
 movement stays within the same pinned partition. Agent dragging is isolated from project dragging.
 
@@ -561,7 +562,7 @@ cover stale exit/data/startup-command races, current-session forwarding, minimum
 cleanup. Caught native resize/kill failures are logged explicitly; a failed kill must not prevent
 cleanup of other entries. These unit tests do not load native `node-pty` or contact an agent.
 
-Start commands are `claude`, `copilot`, `gemini`, `codex`, and `aider`; Copilot is not a `gh` subcommand.
+Start commands are `claude`, `copilot`, `gemini`, `codex`, `aider`, and `agy` (Antigravity CLI); Copilot is not a `gh` subcommand.
 The command-builder module, not this prose, is the exact resume-syntax authority.
 Binary detection does not verify authentication or a live provider response.
 
@@ -633,7 +634,7 @@ verified live agent response. Quitting or reloading can interrupt renderer-manag
 | Chromium local storage                           | The Explorer/Git vertical panel group's `autoSaveId` layout                                                                  |
 | Selected project directories                     | Real working files and Git metadata, owned by the user                                                                       |
 
-The app scans Claude, Codex, Gemini, and Copilot histories, not Aider histories. The session readers
+The app scans Claude, Codex, Gemini, and Copilot histories, not Aider or Antigravity CLI histories. The session readers
 validate the fields they consume, tolerate unusable records, and distinguish missing files from
 other I/O failures. Provider format compatibility is bounded by those readers; there is no universal
 provider schema or live-provider compatibility guarantee.

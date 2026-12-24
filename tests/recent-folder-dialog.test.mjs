@@ -366,7 +366,7 @@ test('worktree uses real refs and title-derived branch but preserves edited bran
   ]);
 });
 test('all agents keep the opening local date and suffix across midnight, title and mode changes', async () => {
-  for (const agent of ['claude', 'codex', 'copilot', 'gemini', 'aider']) {
+  for (const agent of ['claude', 'codex', 'copilot', 'gemini', 'aider', 'antigravity']) {
     let now = new Date(2026, 10, 11, 23, 59);
     const h = await harness({
       agent,

@@ -163,6 +163,30 @@ export const AGENT_LAUNCH: Record<
     modelExamples: ['auto'],
     reference: 'https://geminicli.com/docs/cli/cli-reference/',
   },
+  antigravity: {
+    name: 'Antigravity CLI',
+    modes: [
+      inherited,
+      mode('plan', 'Plan mode', 'Research and plan before writing code.', ['--mode', 'plan']),
+      mode(
+        'accept-edits',
+        'Auto-accept workspace edits',
+        'Approves workspace file edits automatically. Other actions remain subject to CLI permissions.',
+        ['--mode', 'accept-edits'],
+        true,
+      ),
+      mode(
+        'auto',
+        'Auto mode (terminal sandbox)',
+        'Automatically approves workspace edits and runs commands in the terminal sandbox. Requires sandbox support and an eligible account.',
+        ['--mode', 'auto'],
+        true,
+      ),
+    ],
+    modelHint: 'Run agy models to list the model IDs available to Antigravity CLI.',
+    modelExamples: [],
+    reference: 'https://antigravity.google/docs/cli/reference/',
+  },
   aider: {
     name: 'Aider',
     modes: [
@@ -223,6 +247,7 @@ const commandPatterns: Record<AgentId, RegExp> = {
   claude: /^claude(?: --resume [a-zA-Z0-9_.:-]+| --continue)?$/,
   codex: /^codex(?: resume (?:--last|[a-zA-Z0-9_.:-]+))?$/,
   gemini: /^gemini(?: --resume [a-zA-Z0-9_.:-]+)?$/,
+  antigravity: /^agy(?: --conversation [a-zA-Z0-9][a-zA-Z0-9_.:-]*| --continue)?$/,
   aider: /^aider(?: --restore-chat-history)?$/,
   copilot: /^copilot(?: --resume=[a-zA-Z0-9_.:-]+| --continue)?$/,
 };

@@ -1,3 +1,5 @@
+import { DEFAULT_AGENT_ORDER } from './sidebar-order.ts';
+
 export interface ArrangementItem {
   key: string;
   createdAt?: number;
@@ -108,7 +110,7 @@ export function validateSidebarArrangement(value: unknown): SidebarArrangement {
     );
   const projects = groups(raw.projects),
     sessions = groups(raw.sessions);
-  const agents = ['claude', 'codex', 'gemini', 'aider', 'copilot'];
+  const agents: readonly string[] = DEFAULT_AGENT_ORDER;
   for (const [agent, group] of Object.entries(projects))
     if (!agents.includes(agent) || group.ids.some((id) => !id.startsWith(`${agent}:`)))
       throw new Error('Invalid project ordering identity.');

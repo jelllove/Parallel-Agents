@@ -201,7 +201,7 @@ running tab** instead of blindly resuming a potentially running session twice. L
 identity; it does not restart/stop the CLI. Cancel leaves it untouched. Use **Resume separately** only
 if that history is not already running in another terminal. Closing/restarting a terminal invalidates
 old reports. No completion popup or timing-based inference is used; without a real exit/failure event, abnormal CLI exit may
-remain unknown while its shell stays open. Gemini/Aider activity adapters are not yet supported.
+remain unknown while its shell stays open. Gemini, Aider and Antigravity CLI do not have activity adapters.
 
 ## Quick start
 
@@ -244,13 +244,14 @@ Use **Options** beside an agent in the picker, **Configure ... approval mode and
 New Project, or **Settings → Agent approval modes and models...**. Choose the provider first:
 settings are stored independently and never reuse another provider's model ID.
 
-| Agent          | Supported launch modes                                                                                                           | Model input                                                        |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| GitHub Copilot | CLI default; auto-approve tools (`--allow-all-tools`), without adding all-path/all-URL permission flags                          | Exact model ID from Copilot's `/model` picker                      |
-| Claude Code    | CLI default; normal prompts; plan; auto-accept edits; auto mode using Claude's safety classifier                                 | `sonnet`, `opus`, `haiku`, or a full supported Claude model ID     |
-| Codex          | CLI default; untrusted-command approval with workspace-write sandbox; read-only sandbox; no prompts with workspace-write sandbox | Codex-supported ID from `/model`                                   |
-| Gemini CLI     | CLI default; normal prompts; plan; auto-edit; YOLO approval mode                                                                 | Gemini model ID/alias from `/model`                                |
-| Aider          | CLI default; always answer yes (`--yes-always`)                                                                                  | Aider/provider-qualified ID, discoverable with `/models <keyword>` |
+| Agent           | Supported launch modes                                                                                                           | Model input                                                        |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| GitHub Copilot  | CLI default; auto-approve tools (`--allow-all-tools`), without adding all-path/all-URL permission flags                          | Exact model ID from Copilot's `/model` picker                      |
+| Claude Code     | CLI default; normal prompts; plan; auto-accept edits; auto mode using Claude's safety classifier                                 | `sonnet`, `opus`, `haiku`, or a full supported Claude model ID     |
+| Codex           | CLI default; untrusted-command approval with workspace-write sandbox; read-only sandbox; no prompts with workspace-write sandbox | Codex-supported ID from `/model`                                   |
+| Gemini CLI      | CLI default; normal prompts; plan; auto-edit; YOLO approval mode                                                                 | Gemini model ID/alias from `/model`                                |
+| Antigravity CLI | CLI default; plan; auto-accept workspace edits; auto mode (requires terminal sandbox and eligible account)                       | Model ID from `agy models`                                         |
+| Aider           | CLI default; always answer yes (`--yes-always`)                                                                                  | Aider/provider-qualified ID, discoverable with `/models <keyword>` |
 
 Leave the model empty and select **Use CLI defaults** to preserve the previous command exactly.
 CLI defaults can inherit previously granted permissions, environment/config settings, and managed
@@ -493,7 +494,12 @@ scope, and the generated `reports\smoke.json` and `reports\smoke.png` artifacts.
 | Claude Code        | `claude`   | `$HOME\.claude\projects\<project>\*.jsonl`                                         |
 | Gemini CLI         | `gemini`   | `$HOME\.gemini\tmp\<project>\chats\*.jsonl`, with `.project_root` project metadata |
 | Codex CLI          | `codex`    | `$HOME\.codex\sessions\**\*.jsonl` plus `session_index.jsonl` titles               |
+| Antigravity CLI    | `agy`      | No automatic history scan; use `/resume` inside the CLI                            |
 | Aider              | `aider`    | No automatic history scan; launch/restore command support                          |
+
+[Install Antigravity CLI](https://antigravity.google/docs/getting-started/?tab=cli) and verify
+`agy --version`. Choose **New Project → Antigravity CLI → New** to start `agy` in a folder or worktree.
+The [Antigravity icon](https://antigravity.google/assets/image/antigravity-logo.png) is bundled locally from Google.
 
 The Copilot executable is standalone **`copilot`**, not a GitHub CLI subcommand.
 [Provider definitions](src/main/agent-providers.ts) describe binary detection and installation links;

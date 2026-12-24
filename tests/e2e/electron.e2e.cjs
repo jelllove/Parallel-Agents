@@ -883,7 +883,7 @@ async function checkRenderer(projectPath, createPath) {
       header(agent).querySelector('.sidebar-pin').click();
       await settleSidebar();
     }
-    for (const agent of ['aider', 'gemini', 'claude', 'codex', 'copilot']) {
+    for (const agent of ['antigravity', 'aider', 'gemini', 'claude', 'codex', 'copilot']) {
       const first = groupOrder()[0];
       if (agent !== first) await dragSidebar(header(agent), header(first));
     }
@@ -1420,7 +1420,7 @@ async function checkRenderer(projectPath, createPath) {
       [...document.querySelectorAll('.agent-group-header')]
         .map((item) => item.dataset.agent)
         .join(',');
-    const initialOrder = 'copilot,codex,claude,gemini,aider';
+    const initialOrder = 'copilot,codex,claude,gemini,aider,antigravity';
     check(order() === initialOrder, 'Agent headers expose their default ordering');
     const drag = (source, target, after = false, cancel = false) => {
       const dataTransfer = new window.DataTransfer();
@@ -1445,13 +1445,13 @@ async function checkRenderer(projectPath, createPath) {
     check(order() === initialOrder, 'project drags cannot reorder Agent sections');
     drag(header('copilot'), header('aider'), true);
     await waitFor(
-      () => order() === 'codex,claude,gemini,aider,copilot',
+      () => order() === 'codex,claude,gemini,aider,copilot,antigravity',
       'Downward Agent drag failed',
     );
     await settleSidebar();
     drag(header('gemini'), header('codex'));
     await waitFor(
-      () => order() === 'gemini,codex,claude,aider,copilot',
+      () => order() === 'gemini,codex,claude,aider,copilot,antigravity',
       'Upward Agent drag failed',
     );
     await settleSidebar();
@@ -1465,7 +1465,7 @@ async function checkRenderer(projectPath, createPath) {
       }),
     );
     await waitFor(
-      () => order() === 'codex,gemini,claude,aider,copilot',
+      () => order() === 'codex,gemini,claude,aider,copilot,antigravity',
       'Keyboard Agent reorder failed',
     );
     await settleSidebar();
@@ -1477,7 +1477,10 @@ async function checkRenderer(projectPath, createPath) {
         cancelable: true,
       }),
     );
-    await waitFor(() => order() === 'gemini,codex,claude,aider,copilot', 'Keyboard move-up failed');
+    await waitFor(
+      () => order() === 'gemini,codex,claude,aider,copilot,antigravity',
+      'Keyboard move-up failed',
+    );
     await waitFor(
       async () => (await window.api.config.getSidebarTree()).agentOrder.join(',') === order(),
       'Final Agent order was not persisted',
@@ -1490,7 +1493,7 @@ async function checkRenderer(projectPath, createPath) {
     );
     await refreshInventory();
     check(
-      order() === 'gemini,codex,claude,aider,copilot',
+      order() === 'gemini,codex,claude,aider,copilot,antigravity',
       'Agent order survives inventory refresh',
     );
     checks.push(
@@ -2047,7 +2050,7 @@ async function checkRestoredSidebar(expanded, expectedTitles) {
   const restoredOrder = [...document.querySelectorAll('.agent-group-header')].map(
     (item) => item.dataset.agent,
   );
-  if (restoredOrder.join(',') !== 'gemini,codex,claude,aider,copilot') {
+  if (restoredOrder.join(',') !== 'gemini,codex,claude,aider,copilot,antigravity') {
     throw new Error(`Saved Agent order was not restored: ${restoredOrder.join(',')}`);
   }
   if (document.querySelector('.tab-bar .tab')) {
@@ -2122,8 +2125,13 @@ app.on('browser-window-created', (_event, win) => {
         const resolved = realpathSync.native(path);
         return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
       };
-      for (const agent of ['claude', 'copilot', 'codex', 'gemini', 'aider']) {
-        const expected = join(home, 'bin', `${agent}${process.platform === 'win32' ? '.cmd' : ''}`);
+      for (const agent of ['claude', 'copilot', 'codex', 'gemini', 'aider', 'antigravity']) {
+        const binary = agent === 'antigravity' ? 'agy' : agent;
+        const expected = join(
+          home,
+          'bin',
+          `${binary}${process.platform === 'win32' ? '.cmd' : ''}`,
+        );
         assert.ok(agents[agent]?.path, `${agent} fixture shim must be available`);
         assert.equal(
           normalize(agents[agent].path),

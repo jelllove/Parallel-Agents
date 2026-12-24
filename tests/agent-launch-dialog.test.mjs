@@ -102,6 +102,18 @@ test('saved models load independently and switching provider displays its own mo
   assert.equal(field(h.render(), 'Approval mode').props.value, 'plan');
 });
 
+test('Antigravity previews the agy executable and saves options under the provider ID', async () => {
+  const h = await harness();
+  field(h.render(), 'Agent').props.onChange({ target: { value: 'antigravity' } });
+  h.render();
+  await new Promise((resolve) => setImmediate(resolve));
+  field(h.render(), 'Approval mode').props.onChange({ target: { value: 'plan' } });
+  const tree = h.render();
+  assert.equal(find(tree, (node) => node.type === 'code')?.props.children, 'agy --mode plan');
+  await find(tree, (node) => node.type === 'form').props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(h.writes, [['antigravity', { approvalMode: 'plan', model: '' }, false]]);
+});
+
 test('reduced approval modes cannot be saved without explicit acknowledgement', async () => {
   const h = await harness();
   field(h.render(), 'Approval mode').props.onChange({ target: { value: 'auto-tools' } });

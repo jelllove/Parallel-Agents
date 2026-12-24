@@ -6,6 +6,7 @@ export const DEFAULT_AGENT_ORDER: readonly AgentId[] = [
   'claude',
   'gemini',
   'aider',
+  'antigravity',
 ];
 
 export function orderedAgents(layout: AgentLayout): AgentId[] {

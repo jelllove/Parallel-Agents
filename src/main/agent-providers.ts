@@ -3,6 +3,7 @@ import { promisify } from 'util';
 import { existsSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { homedir } from 'os';
+import { DEFAULT_AGENT_ORDER } from '../shared/sidebar-order.ts';
 import type { AgentId, AgentInfo, AgentStatus } from '../shared/types.ts';
 import {
   resumeCommandFor as buildResumeCommand,
@@ -48,6 +49,21 @@ const PROVIDERS: Record<AgentId, ProviderDef> = {
     installHint: 'npm i -g @google/gemini-cli',
     installUrl: 'https://github.com/google-gemini/gemini-cli',
   },
+  antigravity: {
+    id: 'antigravity',
+    displayName: 'Antigravity CLI',
+    iconAsset: 'antigravity.png',
+    binary: 'agy',
+    resumeLast: 'agy --continue',
+    hasResume: true,
+    installHint: 'Install Antigravity CLI from Google, then verify with agy --version',
+    installUrl: 'https://antigravity.google/docs/getting-started/?tab=cli',
+    fallbackPaths: () => {
+      if (process.platform !== 'win32') return [join(homedir(), '.local', 'bin', 'agy')];
+      const local = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local');
+      return [join(local, 'agy', 'bin', 'agy.exe')];
+    },
+  },
   aider: {
     id: 'aider',
     displayName: 'Aider',
@@ -84,7 +100,7 @@ const PROVIDERS: Record<AgentId, ProviderDef> = {
   },
 };
 
-export const AGENT_IDS: AgentId[] = ['copilot', 'codex', 'claude', 'gemini', 'aider'];
+export const AGENT_IDS = DEFAULT_AGENT_ORDER;
 
 export function getProvider(id: AgentId): ProviderDef {
   return PROVIDERS[id];

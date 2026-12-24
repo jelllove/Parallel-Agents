@@ -189,7 +189,7 @@ export async function listSessionsForProject(
     );
   } else if (agent === 'gemini') out = await listGeminiSessions(projectId, dirName, fresh);
   else if (agent === 'copilot') out = await listCopilotSessions(projectId, dirName, fresh);
-  // aider: no session listing in v1
+  // Aider and Antigravity CLI have no automatic history scan.
 
   if (sessionIds) out = out.filter((session) => sessionIds.has(session.id));
   out.sort((a, b) => b.timestamp - a.timestamp);

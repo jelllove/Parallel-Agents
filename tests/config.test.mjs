@@ -9,7 +9,7 @@ import { createConfigStore } from '../src/main/config-store.ts';
 
 function defaults() {
   return {
-    agentOrder: ['copilot', 'codex', 'claude', 'gemini', 'aider'],
+    agentOrder: ['copilot', 'codex', 'claude', 'gemini', 'aider', 'antigravity'],
     pinnedAgents: [],
     pinned: [],
     hidden: [],
@@ -90,7 +90,7 @@ test('sidebar tree survives a new store instance and concurrent unrelated prefer
     agentOrder: defaults().agentOrder,
   });
   const tree = {
-    agentOrder: ['gemini', 'codex', 'claude', 'copilot', 'aider'],
+    agentOrder: ['gemini', 'codex', 'claude', 'copilot', 'aider', 'antigravity'],
     collapsedAgents: ['copilot', 'gemini'],
     expandedProjects: ['codex:c:/repo', 'claude:c:/other'],
     showHidden: true,
@@ -111,15 +111,16 @@ test('sidebar tree survives a new store instance and concurrent unrelated prefer
 
 test('legacy sidebar order migrates to the shared arrangement and never overrides upstream order', async (t) => {
   const legacy = ['gemini', 'copilot', 'codex', 'claude', 'aider'];
-  const upstream = ['claude', 'aider', 'copilot', 'codex', 'gemini'];
+  const upstream = ['claude', 'aider', 'antigravity', 'copilot', 'codex', 'gemini'];
   const tree = { ...defaults().sidebarTree, agentOrder: legacy };
+  const migrated = [...legacy, 'antigravity'];
   const first = await setup(t, { sidebarTree: tree });
-  assert.deepEqual((await first.config.getAgentLayout()).agentOrder, legacy);
+  assert.deepEqual((await first.config.getAgentLayout()).agentOrder, migrated);
   await first.config.setAgentPinned('codex', true);
   const persisted = JSON.parse(await fs.readFile(first.path, 'utf8'));
-  assert.deepEqual(persisted.agentOrder, legacy);
+  assert.deepEqual(persisted.agentOrder, migrated);
   assert.equal(Object.hasOwn(persisted.sidebarTree, 'agentOrder'), false);
-  assert.deepEqual((await createConfigStore(first.path).getSidebarTree()).agentOrder, legacy);
+  assert.deepEqual((await createConfigStore(first.path).getSidebarTree()).agentOrder, migrated);
   const second = await setup(t, {
     sidebarTree: tree,
     agentOrder: upstream,

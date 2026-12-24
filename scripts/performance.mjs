@@ -38,7 +38,7 @@ try {
   }
   const runtime = require('electron');
   const shim = join(root, 'tests/helpers/performance-agent.cjs');
-  for (const agent of ['claude', 'copilot', 'codex', 'gemini', 'aider']) {
+  for (const agent of ['claude', 'copilot', 'codex', 'gemini', 'aider', 'agy']) {
     const fallback = providerShim(agent, process.platform);
     const content =
       agent === 'claude'

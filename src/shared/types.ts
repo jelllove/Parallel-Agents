@@ -1,7 +1,7 @@
 import type { SessionShellProfile } from './session-terminals';
 import type { AgentLaunchOptions, AgentLaunchSettings } from './agent-launch';
 
-export type AgentId = 'claude' | 'codex' | 'gemini' | 'aider' | 'copilot';
+export type AgentId = 'claude' | 'codex' | 'gemini' | 'aider' | 'copilot' | 'antigravity';
 export { DEFAULT_AGENT_ORDER } from './sidebar-order.ts';
 export type WorkspaceMode = 'folder' | 'worktree';
 

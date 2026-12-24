@@ -187,6 +187,7 @@ export function ProjectList({
       codex: [],
       gemini: [],
       aider: [],
+      antigravity: [],
       copilot: [],
     };
     for (const tree of trees) out[tree.project.agent].push(tree);

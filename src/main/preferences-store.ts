@@ -14,6 +14,7 @@ import {
 import type { AgentId, RegisteredProject, WorkspaceMode } from '../shared/types.ts';
 import {
   AGENT_LAUNCH,
+  isLaunchAgent,
   validateLaunchOptions,
   validateLaunchSettings,
 } from '../shared/agent-launch.ts';
@@ -39,8 +40,6 @@ interface Preferences {
   agentLaunchOptions: AgentLaunchSettings;
 }
 
-const agentIds = new Set<AgentId>(['claude', 'codex', 'gemini', 'aider', 'copilot']);
-
 function validateWorkspaceMode(value: unknown): WorkspaceMode {
   if (value !== 'folder' && value !== 'worktree') {
     throw new TypeError('Workspace mode must be folder or worktree.');
@@ -58,8 +57,7 @@ function validateRegisteredProject(value: unknown): RegisteredProject {
     !project.id ||
     typeof project.realPath !== 'string' ||
     !project.realPath ||
-    typeof project.agent !== 'string' ||
-    !agentIds.has(project.agent)
+    !isLaunchAgent(project.agent)
   ) {
     throw new Error('Invalid registered project.');
   }

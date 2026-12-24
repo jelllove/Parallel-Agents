@@ -6,7 +6,27 @@ import test from 'node:test';
 import { createConfigStore } from '../src/main/config-store.ts';
 import { validateConfig } from '../src/main/config-schema.ts';
 
-const defaultOrder = ['copilot', 'codex', 'claude', 'gemini', 'aider'];
+const defaultOrder = ['copilot', 'codex', 'claude', 'gemini', 'aider', 'antigravity'];
+
+test('only complete five-agent saved orders migrate, preserving custom order and pins', async (t) => {
+  const previous = ['aider', 'copilot', 'gemini', 'codex', 'claude'];
+  const { store, path } = await fixture(
+    t,
+    JSON.stringify({ agentOrder: previous, pinnedAgents: ['gemini'] }),
+  );
+  const expected = [...previous, 'antigravity'];
+  assert.deepEqual(await store.getAgentLayout(), {
+    agentOrder: expected,
+    pinnedAgents: ['gemini'],
+  });
+  await assert.rejects(store.setAgentOrder(previous), /every agent/);
+  await store.setAgentPinned('antigravity', true);
+  assert.deepEqual(await createConfigStore(path).getAgentLayout(), {
+    agentOrder: expected,
+    pinnedAgents: ['gemini', 'antigravity'],
+  });
+  assert.throws(() => validateConfig({ agentOrder: defaultOrder.slice(1) }), /every agent/);
+});
 
 async function fixture(t, contents = '{}') {
   const root = await mkdtemp(join(tmpdir(), 'pa-sidebar-order-'));
@@ -29,7 +49,7 @@ test('old configuration gains the existing agent order without changing project 
 
 test('agent pins and manual order survive restart alongside concurrent project mutations', async (t) => {
   const { store, path } = await fixture(t);
-  const order = ['gemini', 'copilot', 'codex', 'claude', 'aider'];
+  const order = ['gemini', 'copilot', 'codex', 'claude', 'aider', 'antigravity'];
   await Promise.all([
     store.setAgentOrder(order),
     store.setAgentPinned('claude', true),
@@ -40,7 +60,7 @@ test('agent pins and manual order survive restart alongside concurrent project m
   order.reverse();
   const reopened = createConfigStore(path);
   assert.deepEqual(await reopened.getAgentLayout(), {
-    agentOrder: ['gemini', 'copilot', 'codex', 'claude', 'aider'],
+    agentOrder: ['gemini', 'copilot', 'codex', 'claude', 'aider', 'antigravity'],
     pinnedAgents: ['claude', 'copilot'],
   });
   const config = await reopened.loadConfig();

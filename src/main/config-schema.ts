@@ -9,7 +9,6 @@ import type {
 import { DEFAULT_AGENT_ORDER } from '../shared/sidebar-order.ts';
 import { validateSidebarArrangement } from '../shared/sidebar-arrangement.ts';
 
-const AGENTS: readonly AgentId[] = ['claude', 'codex', 'gemini', 'aider', 'copilot'];
 const PANES: readonly PaneId[] = ['sidebar', 'middle', 'right'];
 
 export function defaultConfig(): AppConfig {
@@ -66,8 +65,8 @@ export function projectIds(value: unknown, field = 'project ids'): string[] {
 }
 
 export function agentId(value: unknown): AgentId {
-  const agent = AGENTS.find((candidate) => candidate === value);
-  if (!agent) invalid('agent must be claude, codex, gemini, aider, or copilot');
+  const agent = DEFAULT_AGENT_ORDER.find((candidate) => candidate === value);
+  if (!agent) invalid(`agent must be one of: ${DEFAULT_AGENT_ORDER.join(', ')}`);
   return agent;
 }
 
@@ -79,8 +78,16 @@ export function agentIds(value: unknown, field: string): AgentId[] {
 
 export function agentOrderSetting(value: unknown): AgentId[] {
   const ids = agentIds(value, 'agentOrder');
-  if (ids.length !== AGENTS.length) invalid('agentOrder must contain every agent exactly once');
+  if (ids.length !== DEFAULT_AGENT_ORDER.length)
+    invalid('agentOrder must contain every agent exactly once');
   return ids;
+}
+
+// Only saved five-agent permutations predate Antigravity. Keep new IPC writes strict.
+function savedAgentOrder(value: unknown): AgentId[] {
+  if (Array.isArray(value) && value.length === 5 && !value.includes('antigravity'))
+    return agentOrderSetting([...value, 'antigravity']);
+  return agentOrderSetting(value);
 }
 
 export function booleanSetting(value: unknown, field: string): boolean {
@@ -95,12 +102,7 @@ export function themeSetting(value: unknown): ThemeMode {
 
 export function sidebarTreeSetting(value: unknown): Omit<SidebarTreeState, 'agentOrder'> {
   const tree = object(value, 'sidebarTree');
-  const agentOrder = Object.hasOwn(tree, 'agentOrder')
-    ? array(tree.agentOrder, 'sidebarTree.agentOrder').map(agentId)
-    : [...DEFAULT_AGENT_ORDER];
-  if (agentOrder.length !== AGENTS.length || new Set(agentOrder).size !== AGENTS.length) {
-    invalid('sidebarTree.agentOrder must contain each agent exactly once');
-  }
+  if (Object.hasOwn(tree, 'agentOrder')) savedAgentOrder(tree.agentOrder);
   return {
     collapsedAgents: [
       ...new Set(array(tree.collapsedAgents, 'sidebarTree.collapsedAgents').map(agentId)),
@@ -171,7 +173,7 @@ export function validateConfig(value: unknown): AppConfig {
     projectOrder[agentId(agent)] = projectIds(ids, `projectOrder.${agent}`);
   }
   return {
-    agentOrder: agentOrderSetting(
+    agentOrder: savedAgentOrder(
       Object.hasOwn(raw, 'agentOrder')
         ? raw.agentOrder
         : Object.hasOwn(raw, 'sidebarTree')

@@ -5,6 +5,7 @@ const START_COMMAND: Record<AgentId, string> = {
   codex: 'codex',
   gemini: 'gemini',
   aider: 'aider',
+  antigravity: 'agy',
   copilot: 'copilot',
 };
 
@@ -21,6 +22,8 @@ export function resumeCommandFor(id: AgentId, sessionId: string): string {
       return `${bin} resume ${sessionId}`;
     case 'gemini':
       return `${bin} --resume ${sessionId}`;
+    case 'antigravity':
+      return `${bin} --conversation ${sessionId}`;
     case 'aider':
       return `${bin} --restore-chat-history`;
     case 'copilot':

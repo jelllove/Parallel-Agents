@@ -13,7 +13,7 @@ import { prepareAgentLaunch } from '../src/main/agent-launcher.ts';
 import { PreferencesStore } from '../src/main/preferences-store.ts';
 import { startCommandFor, resumeCommandFor } from '../src/shared/agent-commands.ts';
 
-for (const agent of ['copilot', 'claude', 'codex', 'gemini', 'aider']) {
+for (const agent of Object.keys(AGENT_LAUNCH)) {
   test(`${agent} default commands stay byte-for-byte compatible on start and resume`, () => {
     for (const command of [startCommandFor(agent), resumeCommandFor(agent, 'session-123')]) {
       assert.equal(commandAgent(command), agent);
@@ -35,13 +35,16 @@ for (const [agent, mode, flags] of [
   ['gemini', 'auto', '--approval-mode yolo'],
   ['copilot', 'auto-tools', '--allow-all-tools'],
   ['aider', 'yes', '--yes-always'],
+  ['antigravity', 'plan', '--mode plan'],
+  ['antigravity', 'accept-edits', '--mode accept-edits'],
+  ['antigravity', 'auto', '--mode auto'],
 ]) {
   test(`${agent}/${mode} uses provider-specific flags without shared unsafe switches`, () => {
     const command = configureAgentCommand(agent, startCommandFor(agent), {
       approvalMode: mode,
       model: '',
     });
-    assert.equal(command, `${agent} ${flags}`);
+    assert.equal(command, `${startCommandFor(agent)} ${flags}`);
     assert.doesNotMatch(
       command,
       /--allow-all(?:\s|$)|--allow-all-paths|--allow-all-urls|danger-full-access|dangerously-bypass/,
@@ -60,11 +63,25 @@ test('only fixed managed agent commands are recognized; shells and custom comman
     '',
     'echo smoke',
     'claude --help',
+    'agy --conversation --help',
+    'agy --continue && echo injected',
     'copilot && echo injected',
     'bash',
   ]) {
     assert.equal(commandAgent(command), null);
   }
+});
+
+test('Antigravity model and mode apply to agy --continue without changing Gemini', () => {
+  const options = { approvalMode: 'plan', model: 'model-1' };
+  assert.equal(
+    configureAgentCommand('antigravity', 'agy --continue', options),
+    'agy --continue --mode plan --model model-1',
+  );
+  assert.equal(
+    configureAgentCommand('gemini', 'gemini', options),
+    'gemini --approval-mode plan --model model-1',
+  );
 });
 
 test('models remain provider-scoped and unsafe shell tokens are rejected on every platform', () => {

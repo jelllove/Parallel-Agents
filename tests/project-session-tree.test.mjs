@@ -97,7 +97,7 @@ test('agent sections are keyboard-accessible header blocks with remembered discl
 });
 
 test('Agent headers render saved order and enable dragging only after hydration', async () => {
-  const agentOrder = ['gemini', 'aider', 'codex', 'claude', 'copilot'];
+  const agentOrder = ['gemini', 'aider', 'antigravity', 'codex', 'claude', 'copilot'];
   for (const loaded of [false, true]) {
     const { Sidebar } = await bundle({ agentOrder, sidebarTreeLoaded: loaded });
     const html = renderToStaticMarkup(createElement(Sidebar, { onAbout() {} }));
@@ -105,7 +105,10 @@ test('Agent headers render saved order and enable dragging only after hydration'
       [...html.matchAll(/data-agent="([^"]+)"/g)].map((match) => match[1]),
       agentOrder,
     );
-    assert.equal((html.match(new RegExp(`<div[^>]*draggable="${loaded}"`, 'g')) ?? []).length, 5);
+    assert.equal(
+      (html.match(new RegExp(`<div[^>]*draggable="${loaded}"`, 'g')) ?? []).length,
+      agentOrder.length,
+    );
     assert.match(html, /aria-keyshortcuts="Alt\+ArrowUp Alt\+ArrowDown"/);
   }
 });

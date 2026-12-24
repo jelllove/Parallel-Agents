@@ -116,6 +116,25 @@ test('Current Folder registration and launch lookup never scan unrelated provide
   await assert.rejects(api.resolveLaunchProject(registered.id, 'codex'), /unavailable|identity/i);
 });
 
+test('Antigravity folder registrations survive restart independently of Gemini', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'pa-antigravity-'));
+  t.after(() => rm(home, { recursive: true, force: true, maxRetries: 5 }));
+  const folder = join(home, 'repo');
+  await mkdir(folder);
+  const api = await backend(home);
+  const options = { mode: 'folder', basePath: folder, sessionTitle: 'New' };
+  const project = await api.createProject({ ...options, agent: 'antigravity' });
+  await api.createProject({ ...options, agent: 'gemini' });
+  const restarted = await backend(home);
+  assert.match(project.id, /^antigravity:manual:/);
+  assert.deepEqual((await restarted.listProjects()).map((p) => p.agent).sort(), [
+    'antigravity',
+    'gemini',
+  ]);
+  assert.equal((await restarted.resolveLaunchProject(project.id, 'antigravity')).realPath, folder);
+  assert.deepEqual(await restarted.listSessionsForProject(project.id), []);
+});
+
 test('inventory requested after registration does not reuse an older in-flight project list', async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'pa-register-in-flight-'));
   t.after(() => rm(home, { recursive: true, force: true, maxRetries: 5 }));

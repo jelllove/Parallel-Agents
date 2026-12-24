@@ -189,6 +189,7 @@ const emptyStatus = (): Record<AgentId, AgentStatus> => ({
   codex: { available: false, path: null },
   gemini: { available: false, path: null },
   aider: { available: false, path: null },
+  antigravity: { available: false, path: null },
   copilot: { available: false, path: null },
 });
 
@@ -403,7 +404,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (shouldFocus()) set({ activeTabId: tabId });
       return;
     }
-    const baseline = await window.api.sessions.listIdsForProject(projectId);
+    const baseline =
+      agentId === 'aider' || agentId === 'antigravity'
+        ? null
+        : await window.api.sessions.listIdsForProject(projectId);
     await window.api.config.setLastAgent(projectId, agentId);
     const { openTabs } = get();
     if (openTabs.includes(tabId)) {
@@ -421,10 +425,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       },
       tabProjectId: { ...get().tabProjectId, [tabId]: projectId },
       tabSessionId: { ...get().tabSessionId, [tabId]: null },
-      tabSessionBaseline:
-        agentId === 'aider'
-          ? get().tabSessionBaseline
-          : { ...get().tabSessionBaseline, [tabId]: baseline },
+      tabSessionBaseline: baseline
+        ? { ...get().tabSessionBaseline, [tabId]: baseline }
+        : get().tabSessionBaseline,
       tabAgent: { ...get().tabAgent, [tabId]: agentId },
       activeTabId: shouldFocus() ? tabId : get().activeTabId,
       tabShellProfile: nextTabShellProfile,

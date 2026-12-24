@@ -19,7 +19,7 @@ async function inspectPicker(theme, enlarged) {
       .find((b) => b.textContent.includes('New Project'))
       .click();
   }
-  await waitFor(() => document.querySelectorAll('.agent-picker-row').length === 5);
+  await waitFor(() => document.querySelectorAll('.agent-picker-row').length === 6);
   document.documentElement.dataset.theme = theme;
   if (enlarged) {
     document.documentElement.style.setProperty('--app-font-size', '24px');
@@ -67,9 +67,15 @@ async function inspectPicker(theme, enlarged) {
     ['GitHub Copilot', 'copilot'],
     ['Gemini CLI', 'gemini'],
     ['Aider', 'aider'],
+    ['Antigravity CLI', 'antigravity'],
   ]) {
     const options = picker.querySelector(`button[aria-label="Configure ${label} launch"]`);
     if (!options) throw new Error(`Missing Options for ${label}`);
+    if (id === 'antigravity') {
+      const icon = options.closest('.agent-picker-row').querySelector('img.agent-picker-icon');
+      await icon.decode();
+      if (!icon.naturalWidth) throw new Error('Antigravity icon did not load');
+    }
     options.click();
     await waitFor(() =>
       document.querySelector(

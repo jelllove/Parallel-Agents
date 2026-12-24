@@ -51,6 +51,33 @@ async function createStore(api) {
   return module.exports.useAppStore;
 }
 
+test('Antigravity launches agy in a managed draft without scanning for history', async () => {
+  const project = {
+    id: 'antigravity:manual:repo',
+    agent: 'antigravity',
+    realPath: '/repo',
+    displayName: 'repo',
+  };
+  const store = await createStore({
+    projects: { create: async () => project },
+    config: { setLastAgent: async () => {} },
+    sessions: { listIdsForProject: () => assert.fail('no history reader for Antigravity') },
+  });
+  store.setState({ agentStatus: { antigravity: { available: true, path: '/bin/agy' } } });
+  await store.getState().createProject({
+    agent: 'antigravity',
+    mode: 'folder',
+    basePath: '/repo',
+    sessionTitle: 'Test draft',
+  });
+  const state = store.getState();
+  const tab = state.activeTabId;
+  assert.equal(state.tabAgent[tab], 'antigravity');
+  assert.equal(state.managedTabs[tab].sessionTitle, 'Test draft');
+  assert.deepEqual(state.pendingInitialCommand[tab], { command: 'agy', extraPath: ['/bin'] });
+  assert.equal(state.tabSessionBaseline[tab], undefined);
+});
+
 test('sidebar changes restore after restart without opening any terminal', async () => {
   let saved = { collapsedAgents: [], expandedProjects: [], showHidden: false };
   const api = {

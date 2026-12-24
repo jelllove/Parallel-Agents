@@ -8,7 +8,7 @@ import * as sidebarOrder from '../src/shared/sidebar-order.ts';
 import * as projectTree from '../src/shared/project-tree.ts';
 
 const require = createRequire(import.meta.url);
-const agents = ['copilot', 'codex', 'claude', 'gemini', 'aider'].map((id) => ({
+const agents = sidebarOrder.DEFAULT_AGENT_ORDER.map((id) => ({
   id,
   displayName: id,
   installHint: `install ${id}`,
