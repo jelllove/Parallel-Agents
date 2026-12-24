@@ -42,7 +42,7 @@ let lastSuccessfulCopilotProjects: Project[] = [];
 // c--Users-jelllove            →  c:\Users\jelllove
 // Naive fallback: every `-` becomes `\`. Loses real `.` in folder names
 // (Claude encodes `.` as `-` too — so `Mr.Translator` becomes `Mr-Translator`).
-// Prefer `decodeDirNameFromJsonl` below when possible.
+// Prefer the recorded working directory from `claudeHistory`.
 export function decodeDirName(name: string): string {
   const m = name.match(/^([a-zA-Z])--(.*)$/);
   if (!m) return name.replaceAll('-', '\\');
@@ -51,23 +51,24 @@ export function decodeDirName(name: string): string {
   return `${drive}:\\${rest}`;
 }
 
-// Claude logs the real `cwd` in every jsonl line. Read the first line of any
-// session file in `projectDir` and return that as ground truth.
-async function decodeDirNameFromJsonl(projectDir: string): Promise<string | null> {
+// Claude may create a memory-only directory before writing any sessions. Its encoded
+// name alone cannot distinguish path separators from dots, underscores or hyphens.
+async function claudeHistory(dirName: string) {
+  const projectDir = join(CLAUDE_ROOT, dirName);
   let files: string[];
   try {
-    files = await readdir(projectDir);
+    files = (await readdir(projectDir)).filter((file) => file.endsWith('.jsonl'));
   } catch {
     return null;
   }
-  for (const f of files) {
-    if (!f.endsWith('.jsonl')) continue;
+  if (!files.length) return null;
+  for (const file of files) {
     try {
-      const directory = await readSessionProjectDirectory(join(projectDir, f));
-      if (directory) return directory;
+      const realPath = await readSessionProjectDirectory(join(projectDir, file));
+      if (realPath) return { realPath, files };
     } catch {}
   }
-  return null;
+  return { realPath: decodeDirName(dirName), files };
 }
 
 export function displayNameFor(realPath: string): string {
@@ -112,27 +113,23 @@ async function listClaudeProjects(pinned: Set<string>, hidden: Set<string>): Pro
       continue;
     }
 
-    const realPath = (await decodeDirNameFromJsonl(full)) ?? decodeDirName(dirName);
+    const history = await claudeHistory(dirName);
+    if (!history) continue;
+    const { realPath, files } = history;
     const exists = await pathExists(realPath);
     const id = makeProjectId('claude', dirName);
 
-    let sessionCount = 0;
     let lastActivity: number | null = null;
     let createdAt: number | undefined;
-    try {
-      const files = await readdir(full);
-      for (const f of files) {
-        if (!f.endsWith('.jsonl')) continue;
-        sessionCount++;
-        try {
-          const file = join(full, f);
-          const s = await stat(file);
-          const creation = knownCreation[id] ?? (await readClaudeSessionMeta(file))?.createdAt;
-          if (creation !== undefined) createdAt = Math.min(createdAt ?? creation, creation);
-          if (lastActivity === null || s.mtimeMs > lastActivity) lastActivity = s.mtimeMs;
-        } catch {}
-      }
-    } catch {}
+    for (const f of files) {
+      try {
+        const file = join(full, f);
+        const s = await stat(file);
+        const creation = knownCreation[id] ?? (await readClaudeSessionMeta(file))?.createdAt;
+        if (creation !== undefined) createdAt = Math.min(createdAt ?? creation, creation);
+        if (lastActivity === null || s.mtimeMs > lastActivity) lastActivity = s.mtimeMs;
+      } catch {}
+    }
 
     out.push({
       id,
@@ -143,7 +140,7 @@ async function listClaudeProjects(pinned: Set<string>, hidden: Set<string>): Pro
       exists,
       pinned: pinned.has(id),
       hidden: hidden.has(id),
-      sessionCount,
+      sessionCount: files.length,
       lastActivity,
       createdAt,
     });
@@ -583,8 +580,9 @@ async function findHistoryProjectId(agent: AgentId, path: string): Promise<strin
     const directory = entry.name;
     let historyPath: string;
     if (agent === 'claude') {
-      historyPath =
-        (await decodeDirNameFromJsonl(join(root, directory))) ?? decodeDirName(directory);
+      const history = await claudeHistory(directory);
+      if (!history) continue;
+      historyPath = history.realPath;
     } else {
       try {
         historyPath = (await readFile(join(root, directory, '.project_root'), 'utf8')).trim();
@@ -627,8 +625,10 @@ export async function resolveHistoryProjectPath(projectId: string): Promise<stri
   const colon = projectId.indexOf(':');
   const agent = projectId.slice(0, colon);
   const directory = projectId.slice(colon + 1);
-  if (agent === 'claude')
-    return (await decodeDirNameFromJsonl(join(CLAUDE_ROOT, directory))) ?? decodeDirName(directory);
+  if (agent === 'claude') {
+    const history = await claudeHistory(directory);
+    if (history) return history.realPath;
+  }
   if (agent === 'gemini')
     return (await readFile(join(GEMINI_TMP_ROOT, directory, '.project_root'), 'utf8')).trim();
   if (agent === 'copilot' || agent === 'codex') return directory;

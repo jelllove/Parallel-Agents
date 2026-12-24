@@ -28,9 +28,11 @@ export function projectedPanelSizes(layout: LayoutConfig): [number, number, numb
   return [sizes[0], sizes[1], sizes[2]];
 }
 
-export function visiblePaneBefore(order: PaneId[], index: number, hidden: SidePaneId[]): boolean {
-  return (
-    !hidden.some((id) => id === order[index]) &&
-    order.slice(index + 1).some((id) => !hidden.some((pane) => pane === id))
-  );
+// Each divider controls the pane on its side away from the terminal, even after reordering.
+export function dividerPane(order: PaneId[], index: number) {
+  const middle = order.indexOf('middle');
+  const left = index < middle;
+  const pane = order[left ? index : index + 1];
+  if (!pane || pane === 'middle') throw new Error('Invalid workspace divider.');
+  return { pane, left, paired: middle !== 1 };
 }

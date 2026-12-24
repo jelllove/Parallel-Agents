@@ -114,6 +114,29 @@ test('failed agent detection does not claim that unchecked tools are missing', a
   assert.equal(useAppStore.getState().agentsChecked, false);
 });
 
+test('divider and status controls share one visibility save and restore the last drag widths', async (t) => {
+  setup(t);
+  const pending = Promise.withResolvers();
+  const writes = [];
+  globalThis.window.api.config.setLayout = (layout) => {
+    writes.push(layout);
+    return pending.promise;
+  };
+  useAppStore.setState({ layout: { order: ['sidebar', 'middle', 'right'], sizes: [20, 58, 22] } });
+  const { togglePaneVisibility, updateLayoutSizes } = useAppStore.getState();
+  updateLayoutSizes([24, 46, 30]);
+  const hiding = togglePaneVisibility('right');
+  assert.deepEqual(useAppStore.getState().layout.hiddenPanes, ['right']);
+  togglePaneVisibility();
+  updateLayoutSizes([24, 76, 0]);
+  assert.equal(writes.length, 1);
+  pending.resolve();
+  await hiding;
+  await togglePaneVisibility('right');
+  assert.deepEqual(writes[1].hiddenPanes, []);
+  assert.deepEqual(writes[1].sizes, [24, 46, 30]);
+});
+
 test('collapsed pane projections cannot replace the saved expanded layout sizes', (t) => {
   setup(t);
   const layout = {

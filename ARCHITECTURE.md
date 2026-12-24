@@ -368,10 +368,13 @@ New/Options retain separate creation/settings callbacks without implicit row-cli
 exact shape and default to visible. The config schema rejects invalid/duplicate names and cannot
 hide `middle`. [pane-visibility.ts](src/shared/pane-visibility.ts) projects hidden widths to zero
 and transfers that space to the terminal for all six column orders without changing stored
-expanded sizes. The status bar exposes independent and focus/restore controls outside the panes.
+expanded sizes. Divider buttons and the status bar share the same visibility action and save guard.
+Each divider controls the pane on the side away from the terminal. Its button is a sibling of the
+resize handle, so a hidden pane leaves a 4 px restore rail that reveals its arrow on hover or
+keyboard focus. When both sidebars are on the same side, the buttons are staggered vertically.
 
 App keeps the same panel/content nodes and stable horizontal group key while visibility changes,
-updates native panel constraints, hides corresponding resize handles, and applies the projected
+updates native panel constraints, disables the corresponding resize handles, and applies the projected
 layout through its imperative group handle. Hidden contents remain mounted and receive
 `hidden`/`aria-hidden`, preserving PTYs/session tabs and removing hidden actions from keyboard
 navigation. Layout transitions do not persist intermediate collapsed sizes; focus mode keeps

@@ -116,6 +116,43 @@ test('Current Folder registration and launch lookup never scan unrelated provide
   await assert.rejects(api.resolveLaunchProject(registered.id, 'codex'), /unavailable|identity/i);
 });
 
+test('empty Claude history folders never create phantom cleanup targets for dotted or worktree paths', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'pa-empty-history-'));
+  t.after(() => rm(home, { recursive: true, force: true, maxRetries: 5 }));
+  const api = await backend(home);
+  const folder = join(home, 'My.Project');
+  await mkdir(folder);
+  const registered = await api.createProject({
+    agent: 'claude',
+    mode: 'folder',
+    basePath: folder,
+    sessionTitle: 'Keep me',
+  });
+  const root = join(home, '.claude', 'projects');
+  const empty = join(root, 'C--fixture-My-Project');
+  const worktree = join(root, 'C--fixture-repo-worktrees-feat-123-resolve');
+  await mkdir(join(empty, 'memory'), { recursive: true });
+  await mkdir(worktree);
+  const inventory = await api.listProjects(true);
+  assert.deepEqual(
+    inventory.map((p) => p.id),
+    [registered.id],
+  );
+  assert.equal(inventory[0].exists, true);
+  await assert.rejects(api.deleteMissingProjects(['claude:C--fixture-My-Project']));
+  assert.deepEqual(await readdir(empty), ['memory']);
+  const missing = join(home, 'removed-checkout');
+  await writeFile(
+    join(worktree, 'session.jsonl'),
+    JSON.stringify({ cwd: missing, type: 'user', message: { content: 'Real history' } }) + '\n',
+  );
+  const refreshed = await api.listProjects(true);
+  assert.deepEqual(
+    refreshed.filter((p) => !p.exists).map((p) => p.realPath),
+    [missing],
+  );
+});
+
 test('Antigravity folder registrations survive restart independently of Gemini', async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'pa-antigravity-'));
   t.after(() => rm(home, { recursive: true, force: true, maxRetries: 5 }));

@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import type { ImperativePanelGroupHandle } from 'react-resizable-panels';
-import { projectedPanelSizes, visiblePaneBefore } from '../shared/pane-visibility';
+import { projectedPanelSizes, dividerPane } from '../shared/pane-visibility';
 import { useAppStore } from './store/app-store';
 import { StatusBar } from './components/StatusBar';
 import { AppHeader } from './components/AppHeader';
@@ -43,6 +43,54 @@ const AgentLaunchDialog = lazy(async () => ({
 
 function PaneFallback() {
   return <div className="pane-loading">Loading…</div>;
+}
+
+function WorkspaceDivider({ order, index }: { order: PaneId[]; index: number }) {
+  const { pane, left, paired } = dividerPane(order, index);
+  const collapsed = useAppStore((s) => s.layout?.hiddenPanes?.includes(pane) ?? false);
+  const unavailable = useAppStore((s) => !s.layout || s.layoutSaving);
+  const toggle = useAppStore((s) => s.togglePaneVisibility);
+  const name = pane === 'sidebar' ? 'project sidebar' : 'files and Git sidebar';
+  const label = `${collapsed ? 'Show' : 'Hide'} ${name}`;
+
+  return (
+    <div
+      className="workspace-divider"
+      data-side={left ? 'left' : 'right'}
+      data-paired={paired ? index : undefined}
+    >
+      <PanelResizeHandle
+        className="resize-handle"
+        disabled={collapsed}
+        style={{ display: collapsed ? 'none' : undefined }}
+      />
+      <button
+        type="button"
+        className="pane-edge-toggle"
+        aria-label={label}
+        aria-controls={`pane-${pane}`}
+        aria-expanded={!collapsed}
+        title={label}
+        disabled={unavailable}
+        onClick={() => void toggle(pane)}
+      >
+        <span aria-hidden="true">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d={left !== collapsed ? 'M10 3 5 8l5 5' : 'M6 3l5 5-5 5'} />
+          </svg>
+        </span>
+      </button>
+    </div>
+  );
 }
 
 function RightColumn() {
@@ -229,6 +277,7 @@ export default function App() {
                   maxSize={collapsed ? 0 : pane.maxSize}
                 >
                   <div
+                    id={`pane-${paneId}`}
                     className="workspace-pane"
                     data-pane={paneId}
                     hidden={collapsed}
@@ -237,13 +286,7 @@ export default function App() {
                     {pane.node}
                   </div>
                 </Panel>
-                {i < order.length - 1 && (
-                  <PanelResizeHandle
-                    className="resize-handle"
-                    disabled={!visiblePaneBefore(order, i, hidden)}
-                    style={{ display: visiblePaneBefore(order, i, hidden) ? undefined : 'none' }}
-                  />
-                )}
+                {i < order.length - 1 && <WorkspaceDivider order={order} index={i} />}
               </Fragment>
             );
           })}

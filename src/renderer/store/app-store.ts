@@ -24,6 +24,7 @@ import {
 } from '../../shared/typography.ts';
 import { startCommandFor, resumeCommandFor, extraPathFor } from '../../shared/agent-commands.ts';
 import { orderedAgents } from '../../shared/sidebar-order.ts';
+import { toggleFocus, togglePane, type SidePaneId } from '../../shared/pane-visibility.ts';
 import { pickDeletableMissingProjectIds } from './project-cleanup.ts';
 import { groupProjectTrees } from '../../shared/project-tree.ts';
 import type { ProjectSession } from '../../shared/project-tree.ts';
@@ -168,6 +169,7 @@ interface AppState {
   subscribeGitChanges: () => () => void;
   loadLayout: () => Promise<void>;
   setLayout: (layout: LayoutConfig) => Promise<void>;
+  togglePaneVisibility: (pane?: SidePaneId) => Promise<void>;
   updateLayoutSizes: (sizes: number[]) => void;
   loadTheme: () => Promise<void>;
   setTheme: (theme: ThemeMode) => Promise<void>;
@@ -1055,6 +1057,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({
         layoutError: `Could not load window layout: ${error instanceof Error ? error.message : String(error)}`,
       });
+    }
+  },
+
+  async togglePaneVisibility(pane) {
+    const { layout, layoutSaving, setLayout } = get();
+    if (!layout || layoutSaving) return;
+    try {
+      await setLayout(pane ? togglePane(layout, pane) : toggleFocus(layout));
+    } catch {
+      // setLayout rolls back the change and reports the failure in the status bar.
     }
   },
 

@@ -3,29 +3,14 @@ import { useAppStore } from '../store/app-store';
 import { LayoutPicker } from './LayoutPicker';
 import { SettingsPicker } from './SettingsPicker';
 import { FontSizePicker } from './FontSizePicker';
-import { toggleFocus, togglePane } from '../../shared/pane-visibility';
-import type { SidePaneId } from '../../shared/pane-visibility';
-import type { LayoutConfig } from '../../shared/types';
 
 export function StatusBar() {
   const layout = useAppStore((s) => s.layout);
-  const setLayout = useAppStore((s) => s.setLayout);
+  const changeVisibility = useAppStore((s) => s.togglePaneVisibility);
   const layoutError = useAppStore((s) => s.layoutError);
-  const [savingLayout, setSavingLayout] = useState(false);
+  const savingLayout = useAppStore((s) => s.layoutSaving);
   const hidden = layout?.hiddenPanes ?? [];
   const focused = hidden.includes('sidebar') && hidden.includes('right');
-  async function changeVisibility(pane?: SidePaneId) {
-    if (!layout || savingLayout) return;
-    const next: LayoutConfig = pane ? togglePane(layout, pane) : toggleFocus(layout);
-    setSavingLayout(true);
-    try {
-      await setLayout(next);
-    } catch {
-      /* The store reports the actual error in the status-bar alert. */
-    } finally {
-      setSavingLayout(false);
-    }
-  }
   const project = useAppStore((s) => {
     const focusedId = s.activeTabId
       ? (s.tabProjectId[s.activeTabId] ?? s.activeTabId)

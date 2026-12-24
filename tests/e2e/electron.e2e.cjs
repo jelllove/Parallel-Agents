@@ -14,6 +14,7 @@ const { execFileSync } = require('node:child_process');
 const { app, shell, Menu, ipcMain } = require('electron');
 const { trackNativePtys } = require('../helpers/native-pty-lifecycle.cjs');
 const { verifyAgentPicker } = require('../helpers/agent-picker-layout.cjs');
+const { verifyPaneEdges } = require('../helpers/pane-edges.cjs');
 const { assertSessionPreservation } = require('../helpers/session-preservation.cjs');
 const nativePtys = trackNativePtys();
 const nativePty = require('node-pty');
@@ -2146,6 +2147,7 @@ app.on('browser-window-created', (_event, win) => {
       });
       const pickerChecks = await verifyAgentPicker(win, reports, reportName);
       console.log(`Agent picker verified: ${pickerChecks.join('; ')}`);
+      pickerChecks.push(await verifyPaneEdges(win));
       const checks = await win.webContents.executeJavaScript(
         `(${checkRenderer.toString()})(${JSON.stringify(project)}, ${JSON.stringify(fixtureCreatePath)})`,
       );

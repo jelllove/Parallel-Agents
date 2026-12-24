@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { layoutSetting } from '../src/main/config-schema.ts';
 import { createConfigStore } from '../src/main/config-store.ts';
-import { projectedPanelSizes, togglePane, toggleFocus } from '../src/shared/pane-visibility.ts';
+import {
+  dividerPane,
+  projectedPanelSizes,
+  togglePane,
+  toggleFocus,
+} from '../src/shared/pane-visibility.ts';
 
 const layout = { order: ['sidebar', 'middle', 'right'], sizes: [20, 58, 22] };
 
@@ -40,6 +45,15 @@ test('pane identity rather than physical left/right controls every column permut
       order,
       sizes: order.map((id) => (id === 'sidebar' ? 20 : id === 'right' ? 22 : 58)),
     };
+    const dividers = [dividerPane(order, 0), dividerPane(order, 1)];
+    assert.deepEqual(
+      dividers.map(({ pane }) => pane),
+      order.filter((id) => id !== 'middle'),
+    );
+    for (const { pane, left, paired } of dividers) {
+      assert.equal(left, order.indexOf(pane) < order.indexOf('middle'));
+      assert.equal(paired, order.indexOf('middle') !== 1);
+    }
     const sizes = projectedPanelSizes(toggleFocus(current));
     assert.equal(sizes[order.indexOf('middle')], 100);
     assert.equal(

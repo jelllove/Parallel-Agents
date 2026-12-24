@@ -225,6 +225,11 @@ action; an unsuccessful save is not shown as a persisted change.
 
 ### Hide sidebars and focus on coding
 
+Click the arrow halfway down either vertical divider to hide that sidebar. Hover over the thin
+line left behind to reveal the reverse arrow, then click to restore the pane. You can also focus
+the line with **Tab** and press **Enter** or **Space**. Drag the divider above or below the arrow
+to resize as usual.
+
 The bottom status bar always keeps three controls available:
 
 - **Projects** hides/shows the project and session sidebar.
@@ -508,6 +513,9 @@ Missing CLIs show a warning emoji and a small **Install** button in their projec
 The button opens the provider's installation guidance rather than installing tools for you.
 After installing a CLI, use **Refresh** in the project list to recheck detection. There is no
 auto-hiding CLI availability banner.
+A missing project means its folder could not be found, not that the app deleted it. **Clean**
+counts histories available for review, not selected items. Claude directories without session
+logs are not discovered as projects; folders registered in the app still appear.
 Provider log formats may change; detection is limited to the formats the current readers support.
 
 ## Architecture

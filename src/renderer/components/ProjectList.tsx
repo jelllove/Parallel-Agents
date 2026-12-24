@@ -337,8 +337,8 @@ export function ProjectList({
         </button>
         <button
           className={`project-action${cleanupMode ? ' selected' : ''}`}
-          title={`Clean ${missingProjects.length} deleted project histories`}
-          aria-label={`Clean deleted projects (${missingProjects.length})`}
+          title="Review project histories whose folders could not be found"
+          aria-label={`Review missing project histories (${missingProjects.length})`}
           aria-pressed={cleanupMode}
           disabled={missingProjects.length === 0}
           onClick={() => {
@@ -444,7 +444,7 @@ export function ProjectList({
                 setConfirmBulkIds(missingProjects.map((project) => project.id));
               }}
             >
-              Delete all deleted
+              Delete all missing histories
             </button>
             <button
               className="btn-secondary"
@@ -694,7 +694,11 @@ export function ProjectList({
                         )}
                         <button
                           className="project-open"
-                          title={tree.path}
+                          title={
+                            p.exists
+                              ? tree.path
+                              : `Folder not found: ${tree.path}. History has not been deleted.`
+                          }
                           disabled={!sidebarTreeLoaded}
                           onClick={() => void handleClick(tree)}
                         >
