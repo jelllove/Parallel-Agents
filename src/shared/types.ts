@@ -58,6 +58,15 @@ export interface NewProjectOptions {
   sessionTitle: string;
 }
 
+export interface StartupTab {
+  projectId: string;
+  agent: AgentId;
+  sessionId: string | null;
+  active: boolean;
+  draftTitle?: string;
+  shell?: { profile: SessionShellProfile; visible: boolean };
+}
+
 export interface AvailableShell {
   id: string;
   label: string;
@@ -273,6 +282,7 @@ export interface Api {
     move(srcPath: string, destPath: string): Promise<void>;
     trash(path: string): Promise<void>;
     reveal(path: string): Promise<void>;
+    openFolder(path: string): Promise<void>;
     openDefault(path: string): Promise<void>;
   };
   dialog: {
@@ -334,6 +344,7 @@ export interface Api {
     openExternal(url: string): Promise<void>;
   };
   window: {
+    takeStartupTabs(): Promise<StartupTab[]>;
     onFullscreenChange(cb: (fullscreen: boolean) => void): () => void;
   };
 }
@@ -341,5 +352,6 @@ export interface Api {
 declare global {
   interface Window {
     api: Api;
+    __getOpenTabs?: () => (StartupTab & { label: string })[];
   }
 }

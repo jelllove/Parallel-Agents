@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../store/app-store';
+import { FolderMenu } from './FolderMenu';
 import type { FsNode } from '../../shared/types';
 import { fileIconUrl, folderIconUrl } from '../icons/iconResolver';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -16,7 +17,9 @@ function joinPath(parent: string, name: string): string {
 
 function dirName(p: string): string {
   const m = p.match(/^(.*)[\\/][^\\/]+$/);
-  return m ? m[1] : p;
+  if (!m) return p;
+  // Preserve the separator at POSIX and Windows drive roots.
+  return !m[1] || /^[a-z]:$/i.test(m[1]) ? p.slice(0, m[1].length + 1) : m[1];
 }
 
 export function Explorer() {
@@ -56,6 +59,7 @@ export function Explorer() {
   }, []);
 
   useEffect(() => {
+    setCtxMenu(null);
     if (!project?.exists || !rootPath) return;
     setChildren({});
     setExpanded(new Set());
@@ -137,6 +141,7 @@ export function Explorer() {
   function ctxMenuFor(e: React.MouseEvent, node: FsNode | null) {
     e.preventDefault();
     e.stopPropagation();
+    if (!rootPath) return;
     if (node) select(node);
     setCtxMenu({ x: e.clientX, y: e.clientY, node });
   }
@@ -279,7 +284,11 @@ export function Explorer() {
 
   return (
     <div className="explorer" onClick={() => setCtxMenu(null)}>
-      <div className="explorer-header section-explorer">
+      <div
+        className="explorer-header section-explorer"
+        title={rootPath ?? undefined}
+        onContextMenu={(e) => ctxMenuFor(e, null)}
+      >
         <span className="section-glyph">⌥</span>
         <span>Explorer{project ? ` — ${project.displayName}` : ''}</span>
       </div>
@@ -331,112 +340,121 @@ export function Explorer() {
           </>
         )}
       </div>
-      {ctxMenu && (
-        <div
-          className="ctx-menu"
-          style={{ left: ctxMenu.x, top: ctxMenu.y }}
-          onClick={(e) => e.stopPropagation()}
+      {ctxMenu && project && ctxTargetDir && (
+        <FolderMenu
+          x={ctxMenu.x}
+          y={ctxMenu.y}
+          folder={ctxTargetDir}
+          exists={project.exists}
+          file={ctxMenu.node && !ctxMenu.node.isDirectory ? ctxMenu.node.path : undefined}
+          onClose={() => setCtxMenu(null)}
         >
-          <div
-            className="ctx-menu-item"
-            onClick={() => {
-              setPending({ kind: 'newFile', parentPath: ctxTargetDir });
-              setPendingInput('');
-              if (ctxTargetDir !== rootPath) setExpanded((cur) => new Set(cur).add(ctxTargetDir));
-              setCtxMenu(null);
-            }}
-          >
-            New File
-          </div>
-          <div
-            className="ctx-menu-item"
-            onClick={() => {
-              setPending({ kind: 'newDir', parentPath: ctxTargetDir });
-              setPendingInput('');
-              if (ctxTargetDir !== rootPath) setExpanded((cur) => new Set(cur).add(ctxTargetDir));
-              setCtxMenu(null);
-            }}
-          >
-            New Folder
-          </div>
-          {ctxMenu.node && (
+          {project.exists && (
             <>
-              <div className="ctx-menu-divider" />
               <div
                 className="ctx-menu-item"
                 onClick={() => {
-                  setPending({ kind: 'rename', node: ctxMenu.node! });
-                  setPendingInput(ctxMenu.node!.name);
+                  setPending({ kind: 'newFile', parentPath: ctxTargetDir });
+                  setPendingInput('');
+                  if (ctxTargetDir !== rootPath)
+                    setExpanded((cur) => new Set(cur).add(ctxTargetDir));
                   setCtxMenu(null);
                 }}
               >
-                Rename
+                New File
               </div>
               <div
                 className="ctx-menu-item"
                 onClick={() => {
-                  setClipboard({ mode: 'copy', paths: [ctxMenu.node!.path] });
+                  setPending({ kind: 'newDir', parentPath: ctxTargetDir });
+                  setPendingInput('');
+                  if (ctxTargetDir !== rootPath)
+                    setExpanded((cur) => new Set(cur).add(ctxTargetDir));
                   setCtxMenu(null);
                 }}
               >
-                Copy
+                New Folder
               </div>
-              <div
-                className="ctx-menu-item"
-                onClick={() => {
-                  setClipboard({ mode: 'cut', paths: [ctxMenu.node!.path] });
-                  setCtxMenu(null);
-                }}
-              >
-                Cut
-              </div>
+              {ctxMenu.node && (
+                <>
+                  <div className="ctx-menu-divider" />
+                  <div
+                    className="ctx-menu-item"
+                    onClick={() => {
+                      setPending({ kind: 'rename', node: ctxMenu.node! });
+                      setPendingInput(ctxMenu.node!.name);
+                      setCtxMenu(null);
+                    }}
+                  >
+                    Rename
+                  </div>
+                  <div
+                    className="ctx-menu-item"
+                    onClick={() => {
+                      setClipboard({ mode: 'copy', paths: [ctxMenu.node!.path] });
+                      setCtxMenu(null);
+                    }}
+                  >
+                    Copy
+                  </div>
+                  <div
+                    className="ctx-menu-item"
+                    onClick={() => {
+                      setClipboard({ mode: 'cut', paths: [ctxMenu.node!.path] });
+                      setCtxMenu(null);
+                    }}
+                  >
+                    Cut
+                  </div>
+                </>
+              )}
+              {clipboard && clipboard.paths.length > 0 && (
+                <div
+                  className="ctx-menu-item"
+                  onClick={() => {
+                    void doPaste(ctxTargetDir);
+                    setCtxMenu(null);
+                  }}
+                >
+                  Paste
+                </div>
+              )}
+              {ctxMenu.node && (
+                <>
+                  <div className="ctx-menu-divider" />
+                  <div
+                    className="ctx-menu-item"
+                    onClick={() => {
+                      void window.api.fs.openDefault(ctxMenu.node!.path);
+                      setCtxMenu(null);
+                    }}
+                  >
+                    Open
+                  </div>
+                  <div
+                    className="ctx-menu-item"
+                    onClick={() => {
+                      void window.api.fs.reveal(ctxMenu.node!.path);
+                      setCtxMenu(null);
+                    }}
+                  >
+                    Reveal in File Explorer
+                  </div>
+                  <div className="ctx-menu-divider" />
+                  <div
+                    className="ctx-menu-item danger"
+                    onClick={() => {
+                      setConfirmDelete(ctxMenu.node);
+                      setCtxMenu(null);
+                    }}
+                  >
+                    Delete (move to Recycle Bin)
+                  </div>
+                </>
+              )}
             </>
           )}
-          {clipboard && clipboard.paths.length > 0 && (
-            <div
-              className="ctx-menu-item"
-              onClick={() => {
-                void doPaste(ctxTargetDir);
-                setCtxMenu(null);
-              }}
-            >
-              Paste
-            </div>
-          )}
-          {ctxMenu.node && (
-            <>
-              <div className="ctx-menu-divider" />
-              <div
-                className="ctx-menu-item"
-                onClick={() => {
-                  void window.api.fs.openDefault(ctxMenu.node!.path);
-                  setCtxMenu(null);
-                }}
-              >
-                Open
-              </div>
-              <div
-                className="ctx-menu-item"
-                onClick={() => {
-                  void window.api.fs.reveal(ctxMenu.node!.path);
-                  setCtxMenu(null);
-                }}
-              >
-                Reveal in File Explorer
-              </div>
-              <div className="ctx-menu-divider" />
-              <div
-                className="ctx-menu-item danger"
-                onClick={() => {
-                  setConfirmDelete(ctxMenu.node);
-                  setCtxMenu(null);
-                }}
-              >
-                Delete (move to Recycle Bin)
-              </div>
-            </>
-          )}
-        </div>
+        </FolderMenu>
       )}
       {confirmDelete && (
         <ConfirmDialog

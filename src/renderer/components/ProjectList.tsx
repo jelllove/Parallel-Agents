@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../store/app-store';
+import { FolderMenu } from './FolderMenu';
 import type { Project, AgentId, AgentInfo } from '../../shared/types';
 import { orderedAgents } from '../../shared/sidebar-order';
 import { AgentIcon } from './AgentIcon';
@@ -785,10 +786,12 @@ export function ProjectList({
         </button>
       )}
       {ctxMenu && (
-        <div
-          className="ctx-menu"
-          style={{ left: ctxMenu.x, top: ctxMenu.y }}
-          onClick={(e) => e.stopPropagation()}
+        <FolderMenu
+          x={ctxMenu.x}
+          y={ctxMenu.y}
+          folder={ctxMenu.project.realPath}
+          exists={ctxMenu.project.exists}
+          onClose={() => setCtxMenu(null)}
         >
           <button
             type="button"
@@ -853,7 +856,7 @@ export function ProjectList({
               Delete (not supported)
             </div>
           )}
-        </div>
+        </FolderMenu>
       )}
       {agentMenu && (
         <div

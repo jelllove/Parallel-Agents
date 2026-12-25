@@ -109,6 +109,7 @@ const api: Api = {
     move: (src, dest) => ipcRenderer.invoke('fs:move', src, dest),
     trash: (path) => ipcRenderer.invoke('fs:trash', path),
     reveal: (path) => ipcRenderer.invoke('fs:reveal', path),
+    openFolder: (path) => ipcRenderer.invoke('fs:openFolder', path),
     openDefault: (path) => ipcRenderer.invoke('fs:openDefault', path),
   },
   dialog: {
@@ -167,6 +168,7 @@ const api: Api = {
     openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   },
   window: {
+    takeStartupTabs: () => ipcRenderer.invoke('window:takeStartupTabs'),
     onFullscreenChange: (cb) => {
       const fn = (_: unknown, on: boolean) => cb(on);
       ipcRenderer.on('window:fullscreen', fn);

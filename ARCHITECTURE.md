@@ -229,13 +229,13 @@ The table lists suffixes under each namespace; main-to-renderer event names are 
 | `projects` | `list`, `create`, `pin`, `hide`, `delete`, `deleteMissing`, `setOrder`                                                                                                                                                                                                                                                                     | —                        |
 | `sessions` | `listForProject`, `inspectManaged`, `order`, `move`, `promoteDraft`, `delete`, `rename`                                                                                                                                                                                                                                                    | —                        |
 | `pty`      | `spawn`, `write`, `resize`, `kill`, `acknowledge`                                                                                                                                                                                                                                                                                          | `pty:data`, `pty:exit`   |
-| `fs`       | `readDir`, `createFile`, `createDir`, `rename`, `copy`, `move`, `trash`, `reveal`, `openDefault`                                                                                                                                                                                                                                           | —                        |
+| `fs`       | `readDir`, `createFile`, `createDir`, `rename`, `copy`, `move`, `trash`, `reveal`, `openDefault`, `openFolder`                                                                                                                                                                                                                             | —                        |
 | `git`      | `status`, `diff`, `stage`, `unstage`, `discard`, `commit`, `watch`                                                                                                                                                                                                                                                                         | `git:changed`            |
 | `dialog`   | `pickDirectory`                                                                                                                                                                                                                                                                                                                            | —                        |
 | `agents`   | `list`, `checkAll`                                                                                                                                                                                                                                                                                                                         | —                        |
 | `config`   | `getLastAgent`, `setLastAgent`, `getLayout`, `setLayout`, `getSidebarTree`, `setSidebarTree`, `getTheme`, `setTheme`, `getConfirmOnCloseTab`, `setConfirmOnCloseTab`, `getTerminalMultilineEnter`, `setTerminalMultilineEnter`, `getTerminalCopyPaste`, `setTerminalCopyPaste`, `getFontSize`, `setFontSize`, `getFontBold`, `setFontBold` | —                        |
 | `shell`    | `list`, `openExternal`                                                                                                                                                                                                                                                                                                                     | —                        |
-| `window`   | —                                                                                                                                                                                                                                                                                                                                          | `window:fullscreen`      |
+| `window`   | `takeStartupTabs`                                                                                                                                                                                                                                                                                                                          | `window:fullscreen`      |
 
 PTY events carry the same terminal key used to spawn the PTY. Git events carry a repository path.
 Callers must release subscriptions when effects unmount; quitting the app cleans up main-process
@@ -282,6 +282,20 @@ packaged-build only, macOS/Linux/development builds use manual downloads, and in
 passes through the existing explicit main-process restart confirmation.
 
 ## Identity and terminal flow
+
+### One-time reopening and working directories
+
+Actual quit and update restart share a native opt-in prompt. Main validates and atomically saves
+only tab identities, active state, draft titles and shell profile/visibility in `userData/startup-tabs.json`
+before stopping PTYs. An unchecked confirmation clears the request; a failed write aborts shutdown.
+Main consumes the file before creating the window and hands the list to its main frame once. After
+layout and inventory load, the renderer checks exact provider/project/session matches, then creates
+fresh terminal state in one update. Commands and executable paths come from current builders and
+CLI detection, never the saved file. An existing user selection wins over delayed restoration.
+
+Folder menus use the clicked tab or sidebar row’s project path, not the grouped parent or a history
+file. Explorer resolves the selected directory or file parent. The main process checks for an absolute,
+existing directory before opening it; path copying uses the text clipboard, not Explorer’s cut/copy state.
 
 ### Agent and project sidebar arrangement
 

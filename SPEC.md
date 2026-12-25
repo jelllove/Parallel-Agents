@@ -279,6 +279,22 @@ Use the Relay double-chevron mark for application and package icons, the title b
 - 终端代码按需加载，初始命令仅在终端挂载时消费；提前关闭会取消尚未消费的命令
 - PATH 增强：spawn 时 prepend `extraPath` 让 agent 找到 npm global bin 等
 
+### 6.1 One-time tab reopening
+
+- Actual quit and update restart offer an unchecked option to reopen the current tabs once. Cancel
+  leaves the workspace untouched; declining discards the reopening request, never conversation history.
+  Closing to the tray is not a quit. No automatic restoration on crash or window reload.
+- Preserve order, active tab, checkout, provider, draft title and attached shell selection/visibility.
+  Resume only verified linked histories. An unlinked tab starts a new session, not the latest conversation.
+  Skip missing items with a notice; never replay input or background work. Normal approval prompts apply.
+
+### 6.2 Working folder actions
+
+- A tab, sidebar session or draft must expose the actual working folder without activating a different
+  tab or launching an agent. Allow opening the directory and copying its full path or final name.
+- Explorer offers the same actions for its root and folder rows. Files target their containing folder
+  and also offer copying the full file path. Missing folders remain copyable but cannot be opened.
+
 ## 7. Right Column — Explorer + Git
 
 ### 7.1 Explorer

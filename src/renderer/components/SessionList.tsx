@@ -290,6 +290,7 @@ export function SessionList({ projects, onProjectContext, selection }: Props) {
               key={rowKey}
               {...orderingProps(rowKey)}
               {...virtualProps}
+              onContextMenu={(event) => onProjectContext?.(event, row.project)}
               className={`list-item session-item session-draft${activeTabId === row.tabId ? ' active' : ''}${dropClass}`}
             >
               {controls(rowKey, row.title)}

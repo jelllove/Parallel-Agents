@@ -93,7 +93,7 @@ Clicking a heading still expands or collapses it. Pinned and unpinned headings a
 reordered separately; dragging or keyboard moves never change pin status.
 
 Agent order, Agent/project expansion and the **show hidden** switch are saved with the existing layout
-preferences and restored on the next launch, without automatically opening terminals. Inventory
+preferences and restored independently of the opt-in session reopening choice. Inventory
 refresh preserves manual collapse. Layout read/write failures appear in the sidebar with a
 **Retry** action; controls wait for the saved tree state to load before accepting changes.
 
@@ -222,6 +222,24 @@ Right-click a heading or project for **Move up / Move down** as an alternative t
 Agent order, project order, and both kinds of pins are saved across restarts. These actions do not
 open projects or restart terminals. Configuration failures are shown in the sidebar with a reload
 action; an unsuccessful save is not shown as a persisted change.
+
+### Reopen tabs after quitting or updating
+
+When quitting with tabs open or choosing **Restart to update**, check **Reopen these tabs on the
+next launch** to reopen them once, in order, with the active tab and attached shell panes restored.
+Leave it unchecked to start empty; this does not delete any history. **Cancel** keeps the app running.
+On Windows and macOS the window close button only hides the app. Use **Quit** to exit.
+
+Linked conversations resume by their exact IDs. Unlinked tabs start fresh in the same project;
+missing projects, conversations or CLIs are skipped. Shells restart without replaying commands.
+Running processes, unsent input and in-progress tasks do not survive a restart.
+
+### Find a session’s folder
+
+Right-click a tab, project, sidebar session or draft to see its working folder. Choose **Open Folder**,
+**Copy Folder Path** or **Copy Folder Name**. A worktree session targets its own checkout, even if
+another tab is active. In Explorer, right-click the heading or empty space for the root, a folder for
+that directory, or a file for **Open Containing Folder** and **Copy File Path**.
 
 ### Hide sidebars and focus on coding
 

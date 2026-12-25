@@ -11,6 +11,8 @@ import {
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { registerIpc } from './ipc.ts';
+import { saveStartupTabs, takeStartupTabs } from './startup-tabs.ts';
+import type { StartupTab } from '../shared/types.ts';
 import { ptyManager } from './pty-manager.ts';
 import * as git from './git.ts';
 import { UpdateController } from './update-controller.ts';
@@ -54,7 +56,11 @@ function getIconPath(name: string): string {
   return candidates[0];
 }
 
-function createWindow(): void {
+function startupTabsPath() {
+  return join(app.getPath('userData'), 'startup-tabs.json');
+}
+
+function createWindow(startupTabs: StartupTab[] = []): void {
   const windowIcon = process.platform === 'win32' ? 'app-icon.ico' : 'app-icon.png';
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -129,7 +135,7 @@ function createWindow(): void {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
   }
 
-  registerIpc(mainWindow, updates);
+  registerIpc(mainWindow, updates, startupTabs);
 }
 
 function showOrFocus(): void {
@@ -148,28 +154,50 @@ async function quitWithConfirm(install?: () => void): Promise<boolean> {
     if (install && (!mainWindow || mainWindow.isDestroyed())) {
       throw new Error('Open the application window before restarting to update.');
     }
-    const tabs: string[] = mainWindow
-      ? await mainWindow.webContents
-          .executeJavaScript('window.__getOpenTabs ? window.__getOpenTabs() : []')
-          .catch(() => [])
-      : [];
-
-    if (mainWindow && (tabs.length > 0 || install)) {
+    const tabs: (StartupTab & { label: string })[] | null =
+      mainWindow && !mainWindow.isDestroyed()
+        ? await mainWindow.webContents
+            .executeJavaScript('window.__getOpenTabs?.() ?? null')
+            .catch(() => null)
+        : null;
+    let reopen = false;
+    if (mainWindow && !mainWindow.isDestroyed() && (!tabs || tabs.length > 0 || install)) {
       showOrFocus();
-      const list = tabs.map((t, i) => `  ${i + 1}. ${t}`).join('\n');
+      const list = tabs?.map((tab, i) => `  ${i + 1}. ${tab.label}`).join('\n');
+      const details = [
+        tabs
+          ? `Open sessions (${tabs.length}):\n${list}`
+          : 'The list of open sessions is unavailable.',
+        'All running agents and terminals will be stopped. Save your work before continuing.',
+      ];
+      if (tabs?.some((tab) => !tab.sessionId))
+        details.push('Tabs without a linked conversation will start fresh if reopened.');
       const result = await dialog.showMessageBox(mainWindow, {
         type: 'question',
         title: install ? 'Restart to update Parallel Agents' : 'Quit Parallel Agents',
         message: install
           ? 'Close all agent sessions and restart to install the update?'
           : 'Close all open agent sessions and quit?',
-        detail: `Open sessions (${tabs.length}):\n${list}${install ? '\n\nAll running agents and terminals will be stopped. Save your work before continuing.' : ''}`,
+        detail: details.join('\n\n'),
+        ...(tabs?.length
+          ? { checkboxLabel: 'Reopen these tabs on the next launch', checkboxChecked: false }
+          : {}),
         buttons: [install ? 'Close all & restart' : 'Close all & quit', 'Cancel'],
         defaultId: install ? 1 : 0,
         cancelId: 1,
         noLink: true,
       });
       if (result.response !== 0) return false;
+      reopen = result.checkboxChecked;
+    }
+    try {
+      await saveStartupTabs(startupTabsPath(), reopen && tabs ? tabs : []);
+    } catch (error) {
+      dialog.showErrorBox(
+        'Could not save the tab reopening choice',
+        error instanceof Error ? error.message : String(error),
+      );
+      return false;
     }
     prepareToQuit();
     if (install) install();
@@ -228,7 +256,14 @@ app.whenReady().then(async () => {
   }
   const menu = applicationMenu(process.platform, () => void quitWithConfirm());
   Menu.setApplicationMenu(menu ? Menu.buildFromTemplate(menu) : null);
-  createWindow();
+  const startupTabs = await takeStartupTabs(startupTabsPath()).catch((error: unknown) => {
+    dialog.showErrorBox(
+      'Could not restore tabs',
+      error instanceof Error ? error.message : String(error),
+    );
+    return [];
+  });
+  createWindow(startupTabs);
   if (process.platform !== 'linux') createTray();
   updates.start();
 

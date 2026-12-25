@@ -1610,6 +1610,21 @@ button.ctx-menu-item:disabled {
   min-width: 160px;
   z-index: 1000;
 }
+.folder-menu {
+  width: min(300px, calc(100vw - 12px));
+  max-height: calc(100vh - 12px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.folder-menu-path {
+  padding: 6px 14px;
+  max-height: 6em;
+  overflow: auto;
+  user-select: text;
+  color: var(--text-dim);
+  font-size: 0.9em;
+  border-bottom: 1px solid var(--border);
+}
 .ctx-menu-item {
   padding: 6px 14px;
   cursor: pointer;

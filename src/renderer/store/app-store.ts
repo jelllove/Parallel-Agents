@@ -59,7 +59,7 @@ export interface SessionLinkRequest {
   renameAfterLink: boolean;
 }
 
-interface AppState {
+export interface AppState {
   layoutError: string | null;
   layoutSaving: boolean;
   launchSettingsAgent: AgentId | null;

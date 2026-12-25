@@ -22,6 +22,7 @@ import {
   trashPath,
   revealInExplorer,
   openWithDefault,
+  openFolder,
 } from './fs-explorer.ts';
 import {
   setProjectPinned,
@@ -55,6 +56,7 @@ import type {
   NewProjectOptions,
   PtySpawnOptions,
   SidebarTreeState,
+  StartupTab,
   WorkspaceMode,
 } from '../shared/types.ts';
 import { preferences } from './preferences-store.ts';
@@ -80,7 +82,17 @@ import { validateSessionName } from '../shared/session-presentation.ts';
 import { inspectWorkspaceRepository } from './workspace-repository.ts';
 import { openExternalWebUrl } from './external-links.ts';
 
-export function registerIpc(win: BrowserWindow, updates: UpdateController) {
+export function registerIpc(
+  win: BrowserWindow,
+  updates: UpdateController,
+  startupTabs: StartupTab[] = [],
+) {
+  ipcMain.handle('window:takeStartupTabs', (event) => {
+    if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame)
+      return [];
+    return startupTabs.splice(0);
+  });
+  win.once('closed', () => ipcMain.removeHandler('window:takeStartupTabs'));
   ptyManager.attachWindow(win);
   git.attachWindow(win);
 
@@ -187,6 +199,7 @@ export function registerIpc(win: BrowserWindow, updates: UpdateController) {
   ipcMain.handle('fs:move', (_e, src: string, dest: string) => movePath(src, dest));
   ipcMain.handle('fs:trash', (_e, path: string) => trashPath(path));
   ipcMain.handle('fs:reveal', (_e, path: string) => revealInExplorer(path));
+  ipcMain.handle('fs:openFolder', (_e, path: string) => openFolder(path));
   ipcMain.handle('fs:openDefault', (_e, path: string) => openWithDefault(path));
 
   ipcMain.handle('workspace:getRecentFolders', () => readRecentFolders(preferences));

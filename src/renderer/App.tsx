@@ -19,7 +19,8 @@ import { subscribeActivity } from './store/activity-store';
 import { subscribeManagedSessions } from './store/managed-sessions';
 import type { PaneId } from '../shared/types';
 import { INVENTORY_AUTO_REFRESH_MS } from '../shared/constants';
-import { sessionTabLabelSuffix } from '../shared/session-terminals';
+import { captureOpenTabs, reopenTabs } from './store/startup-tabs';
+import { useBackgroundOperations } from './store/background-operations';
 import { handleSessionTabShortcut } from './session-shortcuts';
 
 const Sidebar = lazy(async () => ({
@@ -118,12 +119,6 @@ export default function App() {
   const loadTheme = useAppStore((s) => s.loadTheme);
   const loadSettings = useAppStore((s) => s.loadSettings);
   const loadSidebarTree = useAppStore((s) => s.loadSidebarTree);
-  const openTabs = useAppStore((s) => s.openTabs);
-  const tabProjectId = useAppStore((s) => s.tabProjectId);
-  const tabSessionId = useAppStore((s) => s.tabSessionId);
-  const managedTabs = useAppStore((s) => s.managedTabs);
-  const sessions = useAppStore((s) => s.sessions);
-  const findProject = useAppStore((s) => s.findProject);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const panelGroup = useRef<ImperativePanelGroupHandle>(null);
@@ -154,13 +149,31 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    void refreshProjectsAndAgents();
-    loadLayout();
+    let disposed = false;
+    void Promise.all([
+      refreshProjectsAndAgents(),
+      loadLayout(),
+      window.api.window.takeStartupTabs(),
+      loadSettings(),
+      loadSidebarTree(),
+    ])
+      .then(([, , tabs]) => {
+        if (!disposed) return reopenTabs(tabs);
+      })
+      .catch((error: unknown) => {
+        useBackgroundOperations
+          .getState()
+          .notifyError(
+            'Could not reopen tabs',
+            error instanceof Error ? error.message : String(error),
+          );
+      });
     loadTheme();
-    loadSettings();
-    void loadSidebarTree();
     const off = subscribeGitChanges();
-    return off;
+    return () => {
+      disposed = true;
+      off();
+    };
   }, [
     refreshProjectsAndAgents,
     loadLayout,
@@ -183,17 +196,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    (window as unknown as { __getOpenTabs: () => string[] }).__getOpenTabs = () =>
-      openTabs.map((tabId) => {
-        const projectId = tabProjectId[tabId] ?? tabId;
-        const project = findProject(projectId);
-        if (!project) return tabId;
-        const sessionId = tabSessionId[tabId] ?? null;
-        if (!sessionId) return managedTabs[tabId]?.sessionTitle || project.displayName;
-        const session = (sessions[projectId] ?? []).find((item) => item.id === sessionId);
-        return sessionTabLabelSuffix(session?.title ?? '', sessionId);
-      });
-  }, [openTabs, tabProjectId, tabSessionId, sessions, findProject, managedTabs]);
+    window.__getOpenTabs = captureOpenTabs;
+    return () => {
+      delete window.__getOpenTabs;
+    };
+  }, []);
 
   const panes = useMemo(
     () => ({

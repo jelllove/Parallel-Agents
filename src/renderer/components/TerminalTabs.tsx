@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppStore } from '../store/app-store';
+import { FolderMenu } from './FolderMenu';
 import { TerminalPane } from './TerminalPane';
 import { CloseTabConfirmDialog } from './CloseTabConfirmDialog';
 import { AgentIcon } from './AgentIcon';
@@ -112,16 +113,7 @@ export function TerminalTabs() {
       });
   }
 
-  useEffect(() => {
-    if (!contextMenu) return;
-    const closeMenu = () => setContextMenu(null);
-    window.addEventListener('click', closeMenu);
-    window.addEventListener('blur', closeMenu);
-    return () => {
-      window.removeEventListener('click', closeMenu);
-      window.removeEventListener('blur', closeMenu);
-    };
-  }, [contextMenu]);
+  const menuProject = contextMenu && tabEntryById.get(contextMenu.id)?.project;
 
   function requestClose(ids: string[]) {
     if (ids.length === 0) return;
@@ -240,11 +232,13 @@ export function TerminalTabs() {
           );
         })}
       </div>
-      {contextMenu && (
-        <div
-          className="ctx-menu"
-          style={{ left: contextMenu.x, top: contextMenu.y }}
-          onClick={(event) => event.stopPropagation()}
+      {contextMenu && menuProject && (
+        <FolderMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          folder={menuProject.realPath}
+          exists={menuProject.exists}
+          onClose={() => setContextMenu(null)}
         >
           <div
             className="ctx-menu-item"
@@ -292,7 +286,7 @@ export function TerminalTabs() {
           >
             Open Shell...
           </button>
-        </div>
+        </FolderMenu>
       )}
       {shellPicker && (
         <ShellPicker

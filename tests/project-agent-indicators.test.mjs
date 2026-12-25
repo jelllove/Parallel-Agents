@@ -67,6 +67,7 @@ function harness(overrides = {}, openExternal = async () => {}) {
       if (id === '../../shared/project-delete') return { canDeleteProject };
       if (id === '../../shared/sidebar-order') return sidebarOrder;
       if (id === '../../shared/project-tree') return projectTree;
+      if (id === './FolderMenu') return { FolderMenu: 'folder-menu' };
       if (id === './AgentIcon') return { AgentIcon: 'agent-icon' };
       if (id === './ActionIcon') return { ActionIcon: 'action-icon' };
       if (id === './ProjectDeleteDialog') return { ProjectDeleteDialog: 'delete-dialog' };

@@ -262,10 +262,14 @@ test('CommonJS electron-updater is accessed through its default dynamic import',
 async function quitHarness({
   tabs = ['Claude agent', 'PowerShell'],
   response = 1,
+  checkboxChecked = false,
+  saveError,
   rendererFailed = false,
 } = {}) {
   const calls = [];
+  const saved = [];
   const app = new EventEmitter();
+  app.getPath = () => '/fixture';
   app.whenReady = () => new Promise(() => {});
   app.quit = () => calls.push('quit');
   const win = {
@@ -276,7 +280,13 @@ async function quitHarness({
     webContents: {
       executeJavaScript: async () => {
         if (rendererFailed) throw new Error('Renderer unavailable');
-        return tabs;
+        return tabs.map((label, index) => ({
+          label,
+          projectId: 'claude:workspace',
+          agent: 'claude',
+          sessionId: `session-${index}`,
+          active: index === 0,
+        }));
       },
     },
   };
@@ -298,8 +308,17 @@ async function quitHarness({
           dialog: {
             showMessageBox: async (_win, options) => {
               confirmation = options;
-              return { response };
+              return { response, checkboxChecked };
             },
+            showErrorBox: (_title, message) => calls.push(message),
+          },
+        };
+      if (id === './startup-tabs.ts')
+        return {
+          saveStartupTabs: async (_path, tabs) => {
+            assert.deepEqual(calls, []);
+            if (saveError) throw saveError;
+            saved.push(tabs);
           },
         };
       if (id === './activity-service.ts') return { activityRuntime: { close: async () => {} } };
@@ -323,8 +342,35 @@ async function quitHarness({
     module.exports,
   );
   module.exports.setTestWindow(win);
-  return { quit: module.exports.quitWithConfirm, calls, confirmation: () => confirmation };
+  return { quit: module.exports.quitWithConfirm, calls, saved, confirmation: () => confirmation };
 }
+
+test('quit and update offer one-time reopening, default off, and save before stopping agents', async () => {
+  for (const update of [false, true]) {
+    for (const checkboxChecked of [false, true]) {
+      const h = await quitHarness({ response: 0, checkboxChecked });
+      assert.equal(await h.quit(update ? () => h.calls.push('install') : undefined), true);
+      assert.match(h.confirmation().checkboxLabel, /Reopen.*next/i);
+      assert.equal(h.confirmation().checkboxChecked, false);
+      assert.equal(h.saved.length, 1);
+      assert.deepEqual(
+        h.saved[0].map((tab) => tab.sessionId),
+        checkboxChecked ? ['session-0', 'session-1'] : [],
+      );
+    }
+  }
+  const cancelled = await quitHarness({ response: 1, checkboxChecked: true });
+  assert.equal(await cancelled.quit(), false);
+  assert.deepEqual(cancelled.saved, []);
+  const failed = await quitHarness({
+    response: 0,
+    checkboxChecked: true,
+    saveError: new Error('Disk full'),
+  });
+  assert.equal(await failed.quit(() => failed.calls.push('install')), false);
+  assert.equal(failed.calls.length, 1);
+  assert.match(failed.calls[0], /Disk full/);
+});
 
 test('real quit confirmation cancels updates without killing PTYs, and approves cleanup before installation', async () => {
   for (const response of [1, 0]) {

@@ -165,6 +165,31 @@ function sessionState() {
   };
 }
 
+test('history and draft context menus target the row checkout, not the selected parent', async () => {
+  const state = sessionState();
+  const checkout = {
+    id: 'claude:child',
+    agent: 'claude',
+    realPath: '/repo.worktrees/child',
+    exists: true,
+  };
+  state.projects.push(checkout);
+  state.sessions[checkout.id] = [
+    { ...state.sessions['claude:repo'][0], id: 'child', projectId: checkout.id },
+  ];
+  state.openTabs.push('draft');
+  state.tabProjectId.draft = checkout.id;
+  state.tabAgent.draft = 'claude';
+  state.managedTabs = { draft: { sessionTitle: 'draft', launchId: 'draft', createdAt: 1 } };
+  const { render } = await componentHarness('SessionList', state);
+  const paths = [];
+  const items = rows(render({ onProjectContext: (_, project) => paths.push(project.realPath) }));
+  items.find((row) => row.key === 'claude:child').props.onContextMenu({});
+  items.find((row) => row.props.className.includes('session-draft')).props.onContextMenu({});
+  assert.deepEqual(paths, [checkout.realPath, checkout.realPath]);
+  assert.equal(state.activeTabId, 'tab-one');
+});
+
 test('session highlight and arrow follow the active tab rather than the last clicked row', async () => {
   const state = sessionState();
   const { render } = await componentHarness('SessionList', state);

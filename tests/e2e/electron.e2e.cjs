@@ -23,6 +23,11 @@ const trackedSpawn = (...args) => nativePtys.track(nativeSpawn(...args));
 nativePty.spawn = trackedSpawn;
 const { createRequire } = require('node:module');
 
+const openedFolders = [];
+shell.openPath = async (path) => {
+  openedFolders.push(path);
+  return '';
+};
 const externalLinks = [];
 const rendererErrors = [];
 shell.openExternal = async (url) => {
@@ -1293,6 +1298,76 @@ async function checkRenderer(projectPath, createPath) {
       'inactive linked tabs retain activity icons instead of appearing unopened',
     );
     checks.push('inline session arrow and highlight follow terminal tab switching');
+    const captured = window.__getOpenTabs();
+    check(
+      captured.some(
+        (tab) =>
+          tab.projectId === worktree.id && tab.sessionId === 'worktree-session' && tab.active,
+      ) &&
+        captured.some(
+          (tab) => tab.projectId === projectId && tab.sessionId === 'smoke-session' && !tab.active,
+        ),
+      'shutdown snapshot preserves the active worktree and exact inactive session',
+    );
+    check(
+      (await window.api.window.takeStartupTabs()).length === 0,
+      'startup IPC never replays a consumed snapshot',
+    );
+    const folderAction = async (element, label, folder) => {
+      element.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          clientX: window.innerWidth - 2,
+          clientY: window.innerHeight - 2,
+        }),
+      );
+      await waitFor(() => document.querySelector('.folder-menu'), 'Folder menu unavailable');
+      const menu = document.querySelector('.folder-menu');
+      const bounds = menu.getBoundingClientRect();
+      if (
+        bounds.right > window.innerWidth ||
+        bounds.bottom > window.innerHeight ||
+        menu.querySelector('.folder-menu-path').textContent !== folder
+      )
+        throw new Error('Folder menu clipped or opened for the wrong checkout');
+      const action = [...menu.querySelectorAll('button')].find(
+        (button) => button.textContent === label,
+      );
+      if (!action || action.disabled) throw new Error(`Missing folder action: ${label}`);
+      action.click();
+      await waitFor(() => !document.querySelector('.folder-menu'), 'Folder menu did not close');
+    };
+    const copiedPaths = [];
+    try {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (text) => copiedPaths.push(text) },
+      });
+      await folderAction(baseTab, 'Copy Folder Path', projectPath);
+      await folderAction(activeSession, 'Open Folder', worktree.realPath);
+      await folderAction(
+        document.querySelector('.explorer-header'),
+        'Copy Folder Name',
+        worktree.realPath,
+      );
+      const note = () =>
+        [...document.querySelectorAll('.explorer .tree-node.file')].find(
+          (item) => item.title.endsWith('notes.txt') && item.title.startsWith(worktree.realPath),
+        );
+      await waitFor(note, 'Explorer worktree fixture file unavailable');
+      const file = note();
+      await folderAction(file, 'Copy File Path', worktree.realPath);
+      check(
+        copiedPaths[0] === projectPath &&
+          copiedPaths[1] === 'feature-checkout' &&
+          copiedPaths[2] === file.title &&
+          worktreeTab.classList.contains('active'),
+        'tab, session and Explorer folder actions use the right checkout without switching tabs',
+      );
+    } finally {
+      if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor);
+      else delete navigator.clipboard;
+    }
     const originalTheme = document.documentElement.dataset.theme;
     try {
       for (const [theme, background] of [
@@ -2152,6 +2227,7 @@ app.on('browser-window-created', (_event, win) => {
         `(${checkRenderer.toString()})(${JSON.stringify(project)}, ${JSON.stringify(fixtureCreatePath)})`,
       );
       checks.push(...pickerChecks);
+      assert.deepEqual(openedFolders.map(normalize), [normalize(join(home, 'feature-checkout'))]);
       assert.ok(
         !rendererErrors.some((message) => message.includes('TextModel got disposed')),
         'Diff teardown must detach models before disposal',
